@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Laraue.Linq2Triggers.Core.SqlGeneration;
 using Laraue.Linq2Triggers.Core.TriggerBuilders;
+using Laraue.Linq2Triggers.Core.TriggerBuilders.Abstractions;
 using ITrigger = Laraue.Linq2Triggers.Core.TriggerBuilders.Abstractions.ITrigger;
 
 namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
@@ -55,12 +56,12 @@ namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
         {
             var eventName = trigger.TriggerEvent.ToString().ToUpper();
 
-            if (trigger.UpdateOfMemberNames.Count == 0)
+            if (trigger is not IUpdateOfTrigger updateOfTrigger)
             {
                 return eventName;
             }
 
-            var columns = trigger.UpdateOfMemberNames
+            var columns = updateOfTrigger.UpdateOfMemberNames
                 .Select(name => sqlGenerator.GetColumnSql(trigger.TriggerEntityType, name, ArgumentType.None));
 
             return $"{eventName} OF {string.Join(", ", columns)}";

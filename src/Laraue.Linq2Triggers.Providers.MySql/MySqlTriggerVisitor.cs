@@ -35,7 +35,7 @@ public class MySqlTriggerVisitor : BaseTriggerVisitor
             .AppendNewLine("BEGIN")
             .WithIdent(triggerSql =>
             {
-                if (trigger.UpdateOfMemberNames.Count == 0)
+                if (trigger is not IUpdateOfTrigger updateOfTrigger)
                 {
                     triggerSql.AppendViaNewLine(actionsSql);
                     return;
@@ -43,7 +43,7 @@ public class MySqlTriggerVisitor : BaseTriggerVisitor
 
                 // MySQL has no UPDATE OF clause, so the trigger fires on every update
                 // and the body is executed only when any of the columns has changed.
-                var changedSql = trigger.UpdateOfMemberNames.Select(name =>
+                var changedSql = updateOfTrigger.UpdateOfMemberNames.Select(name =>
                 {
                     var newColumn = _sqlGenerator.GetColumnSql(trigger.TriggerEntityType, name, ArgumentType.New);
                     var oldColumn = _sqlGenerator.GetColumnSql(trigger.TriggerEntityType, name, ArgumentType.Old);

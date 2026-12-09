@@ -18,11 +18,15 @@ namespace Laraue.EfCoreTriggers.SqlLiteTests.Unit
                 new ContextFactory().CreateDbContext().Model,
                 collection => collection.AddSqliteServices());
 
-            var trigger = new Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>>(
+            var innerTrigger = new Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>>(
                 TriggerEvent.Update,
                 TriggerTime.After)
-                .UpdateOf(entity => new { entity.StringField, entity.IntValue })
                 .Action(action => action.Insert(refs => new DestinationEntity { StringField = refs.New.StringField }));
+
+            var trigger = new UpdateOfTrigger(
+                innerTrigger,
+                new[] { nameof(SourceEntity.StringField), nameof(SourceEntity.IntValue) },
+                isNameSetExplicitly: false);
 
             var sql = visitor.GenerateCreateTriggerSql(trigger);
 

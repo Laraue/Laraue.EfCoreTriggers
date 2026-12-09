@@ -50,10 +50,10 @@ public class SqlServerTriggerVisitor : BaseTriggerVisitor
 
         sqlBuilder.WithIdent(triggerBuilder =>
         {
-            if (trigger.UpdateOfMemberNames.Count > 0)
+            if (trigger is IUpdateOfTrigger updateOfTrigger)
             {
                 // SQL Server has no UPDATE OF clause, UPDATE(column) is true when the column is in the SET list.
-                var updatedColumns = trigger.UpdateOfMemberNames
+                var updatedColumns = updateOfTrigger.UpdateOfMemberNames
                     .Select(name => $"UPDATE({_sqlGenerator.GetColumnSql(trigger.TriggerEntityType, name, ArgumentType.None)})");
 
                 triggerBuilder.Append($"IF NOT ({string.Join(" OR ", updatedColumns)}) RETURN;")

@@ -1,8 +1,10 @@
 using System;
+using Laraue.EfCoreTriggers.Common.Extensions;
 using Laraue.EfCoreTriggers.Tests.Infrastructure;
 using Laraue.Linq2Triggers.Core;
 using Laraue.Linq2Triggers.Core.TriggerBuilders;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.TableRefs;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Laraue.EfCoreTriggers.Tests.Tests
@@ -12,47 +14,23 @@ namespace Laraue.EfCoreTriggers.Tests.Tests
     public class UpdateOfTriggerTests
     {
         [Fact]
-        public void Name_ShouldDifferFromPlainUpdateTrigger_WhenMembersPassed()
+        public void Name_ShouldDifferFromPlainUpdateTrigger()
         {
             var plain = CreateTrigger();
-            var restricted = CreateTrigger().UpdateOf(x => new { x.StringField, x.IntValue });
+            var restricted = Restrict(CreateTrigger(), "StringField", "IntValue");
 
             Assert.NotEqual(plain.Name, restricted.Name);
             Assert.Matches("_OF_[0-9A-F]{8}$", restricted.Name);
-            Assert.Equal(new[] { nameof(SourceEntity.StringField), nameof(SourceEntity.IntValue) }, restricted.UpdateOfMemberNames);
-        }
-
-        [Fact]
-        public void UpdateOf_ShouldSelectSingleMember_WhenValueTypeMemberPassed()
-        {
-            var trigger = CreateTrigger().UpdateOf(x => x.IntValue);
-
-            Assert.Equal(new[] { nameof(SourceEntity.IntValue) }, trigger.UpdateOfMemberNames);
-        }
-
-        [Fact]
-        public void UpdateOf_ShouldThrow_WhenNotUpdateTrigger()
-        {
-            var trigger = new Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>>(
-                TriggerEvent.Insert,
-                TriggerTime.After);
-
-            Assert.Throws<InvalidOperationException>(() => trigger.UpdateOf(x => x.StringField));
-        }
-
-        [Fact]
-        public void UpdateOf_ShouldThrow_WhenExpressionIsNotMemberSelection()
-        {
-            Assert.Throws<ArgumentException>(() => CreateTrigger().UpdateOf(x => x.IntValue + 1));
+            Assert.Equal(new[] { "StringField", "IntValue" }, restricted.UpdateOfMemberNames);
         }
 
         [Fact]
         public void Name_ShouldHaveFixedSuffixLengthAndStayUnique_WhenMembersListIsLong()
         {
-            var first = CreateTrigger().UpdateOf(x => new { x.StringField, x.IntValue, x.DecimalValue, x.DoubleValue, x.BooleanValue, x.GuidValue });
-            var second = CreateTrigger().UpdateOf(x => new { x.StringField, x.IntValue, x.DecimalValue, x.DoubleValue, x.BooleanValue, x.DateTimeValue });
-            var firstAgain = CreateTrigger().UpdateOf(x => new { x.StringField, x.IntValue, x.DecimalValue, x.DoubleValue, x.BooleanValue, x.GuidValue });
-            var single = CreateTrigger().UpdateOf(x => x.IntValue);
+            var first = Restrict(CreateTrigger(), "Property01", "Property02", "Property03", "Property04", "Property05", "Property06");
+            var second = Restrict(CreateTrigger(), "Property01", "Property02", "Property03", "Property04", "Property05", "Property07");
+            var firstAgain = Restrict(CreateTrigger(), "Property01", "Property02", "Property03", "Property04", "Property05", "Property06");
+            var single = Restrict(CreateTrigger(), "Property01");
 
             Assert.NotEqual(first.Name, second.Name);
             Assert.Equal(first.Name, firstAgain.Name);
@@ -68,7 +46,7 @@ namespace Laraue.EfCoreTriggers.Tests.Tests
             {
                 Constants.GetTriggerNameWithMembers = (_, _, type, members) => $"{type.Name}_{string.Join("_", members)}";
 
-                var trigger = CreateTrigger().UpdateOf(x => new { x.StringField, x.IntValue });
+                var trigger = Restrict(CreateTrigger(), "StringField", "IntValue");
 
                 Assert.Equal($"{Constants.AnnotationKey}SourceEntity_StringField_IntValue", trigger.Name);
             }
@@ -79,13 +57,45 @@ namespace Laraue.EfCoreTriggers.Tests.Tests
         }
 
         [Fact]
-        public void SetTriggerName_ShouldWin_OverGeneratedSuffix_InAnyOrder()
+        public void Name_ShouldBeKept_WhenSetExplicitly()
         {
-            var before = CreateTrigger().SetTriggerName("PostTitleChanged").UpdateOf(x => x.StringField);
-            var after = CreateTrigger().UpdateOf(x => x.StringField).SetTriggerName("PostTitleChanged");
+            var inner = CreateTrigger().SetTriggerName("PostTitleChanged");
 
-            Assert.Equal($"{Constants.AnnotationKey}PostTitleChanged", before.Name);
-            Assert.Equal($"{Constants.AnnotationKey}PostTitleChanged", after.Name);
+            var trigger = new UpdateOfTrigger(inner, new[] { "StringField" }, isNameSetExplicitly: true);
+
+            Assert.Equal($"{Constants.AnnotationKey}PostTitleChanged", trigger.Name);
+        }
+
+        [Fact]
+        public void Constructor_ShouldThrow_WhenNotUpdateTrigger()
+        {
+            var inner = new Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>>(
+                TriggerEvent.Insert,
+                TriggerTime.After);
+
+            Assert.Throws<ArgumentException>(() => new UpdateOfTrigger(inner, new[] { "StringField" }, false));
+        }
+
+        [Fact]
+        public void Constructor_ShouldThrow_WhenNoMembersPassed()
+        {
+            Assert.Throws<ArgumentException>(() => new UpdateOfTrigger(CreateTrigger(), Array.Empty<string>(), false));
+        }
+
+        [Fact]
+        public void AfterUpdateOf_ShouldThrow_WhenExpressionIsNotMemberSelection()
+        {
+            var entityBuilder = new ModelBuilder().Entity<SourceEntity>();
+
+            Assert.Throws<ArgumentException>(() =>
+                entityBuilder.AfterUpdateOf(x => x.IntValue + 1, trigger => { }));
+        }
+
+        private static UpdateOfTrigger Restrict(
+            Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>> trigger,
+            params string[] members)
+        {
+            return new UpdateOfTrigger(trigger, members, isNameSetExplicitly: false);
         }
 
         private static Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>> CreateTrigger()
