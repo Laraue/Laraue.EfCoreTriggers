@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Laraue.Linq2Triggers.Core.TriggerBuilders;
 
 namespace Laraue.Linq2Triggers.Core
@@ -26,6 +27,15 @@ namespace Laraue.Linq2Triggers.Core
         /// </remarks>
         /// </summary>
         public static Func<TriggerTime, TriggerEvent, Type, string> GetTriggerName { get; set; } = GetTriggerNameInternal;
+
+        /// <summary>
+        /// The function that is used to generate names of the triggers restricted to the specific members
+        /// (BeforeUpdateOf, AfterUpdateOf). Receives the member names too.
+        /// When it is not set, the result of <see cref="GetTriggerName"/> is used with the suffix
+        /// <c>_OF_</c> and a hash of the members list.
+        /// <remarks>The same restrictions as for <see cref="GetTriggerName"/> are applied.</remarks>
+        /// </summary>
+        public static Func<TriggerTime, TriggerEvent, Type, IReadOnlyList<string>, string>? GetTriggerNameWithMembers { get; set; }
 
         private static string GetTriggerNameInternal(
             TriggerTime triggerTime,

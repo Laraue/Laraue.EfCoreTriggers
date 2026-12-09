@@ -63,11 +63,21 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
             TriggerEvent = triggerEvent;
             UpdateOfMemberNames = updateOfMemberNames ?? Array.Empty<string>();
 
-            var triggerName = Constants.GetTriggerName(triggerTime, triggerEvent, typeof(TTriggerEntity));
+            string triggerName;
 
-            if (UpdateOfMemberNames.Count > 0)
+            if (UpdateOfMemberNames.Count == 0)
             {
-                triggerName = AppendMembersToName(triggerName, UpdateOfMemberNames);
+                triggerName = Constants.GetTriggerName(triggerTime, triggerEvent, typeof(TTriggerEntity));
+            }
+            else if (Constants.GetTriggerNameWithMembers is { } getName)
+            {
+                triggerName = getName(triggerTime, triggerEvent, typeof(TTriggerEntity), UpdateOfMemberNames);
+            }
+            else
+            {
+                triggerName = AppendMembersToName(
+                    Constants.GetTriggerName(triggerTime, triggerEvent, typeof(TTriggerEntity)),
+                    UpdateOfMemberNames);
             }
 
             Name = GetFullTriggerName(triggerName);
@@ -102,36 +112,20 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
         }
 
         /// <summary>
-        /// Databases limit identifiers length (63 bytes in PostgreSQL) and silently truncate longer names,
-        /// so with a long members list two triggers could get the same name. In that case
-        /// the name is shortened and a stable hash of the whole list is added to keep it unique.
+        /// The members list is represented by its hash: the name length does not depend on the list size
+        /// (databases limit identifiers and silently truncate longer names) and different lists
+        /// can not get the same name.
         /// </summary>
         private static string AppendMembersToName(string triggerName, IReadOnlyList<string> memberNames)
         {
-            const int maxNameLength = 63;
-            const int hashLength = 8;
-
-            var members = string.Join("_", memberNames).ToUpper();
-            var fullName = $"{triggerName}_OF_{members}";
-
-            if (Constants.AnnotationKey.Length + fullName.Length <= maxNameLength)
-            {
-                return fullName;
-            }
-
             // FNV-1a, string.GetHashCode is randomized between runs and would break migrations.
             var hash = 2166136261u;
-            foreach (var c in members)
+            foreach (var c in string.Join("_", memberNames).ToUpper())
             {
                 hash = (hash ^ c) * 16777619u;
             }
 
-            var suffix = $"_{hash:X8}";
-            var maxPrefixLength = maxNameLength - Constants.AnnotationKey.Length - suffix.Length;
-
-            var prefix = fullName.Length > maxPrefixLength ? fullName.Substring(0, maxPrefixLength) : fullName;
-
-            return prefix + suffix;
+            return $"{triggerName}_OF_{hash:X8}";
         }
 
         private string GetFullTriggerName(string triggerName)

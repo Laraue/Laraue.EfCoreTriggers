@@ -307,13 +307,22 @@ The name is the trigger identity, names should be unique per entity. Changing it
 
 #### Names of `BeforeUpdateOf` / `AfterUpdateOf` triggers
 
-The members list is appended to the name made by the naming strategy, like `..._OF_TITLE_BODY`,
-so the trigger doesn't collide with a plain update trigger of the same entity.
-Databases limit identifiers length (63 bytes in PostgreSQL) and silently truncate longer names.
-If the name with the members list is longer than 63 characters, it is cut and a stable hash of the whole list is added
-(`..._OF_TITLE_3A9F21C4`), so different lists still get different names.
-The naming strategy function doesn't receive the members, use `SetTriggerName` if you need a specific name.
-`SetTriggerName` skips the suffix and the shortening, so its result is used as is.
+The name made by the naming strategy gets the suffix `_OF_` and a hash of the members list,
+like `..._OF_3A9F21C4`. It keeps the trigger from colliding with a plain update trigger of the same entity
+and with `...Of` triggers of other members. The suffix has the same length for any members list,
+so a long list doesn't exceed the identifier limit of the database (63 bytes in PostgreSQL).
+The hash is stable, so the name doesn't change between runs.
+
+The strategy function above doesn't receive the members. To use them in the name set the function
+that is used only for such triggers, its result is used as is:
+```csharp
+Laraue.EfCoreTriggers.Common.Constants.GetTriggerNameWithMembers = (
+    TriggerTime triggerTime,
+    TriggerEvent triggerEvent,
+    Type triggerEntityType,
+    IReadOnlyList<string> members) => $"{triggerTime}_{triggerEvent}_{triggerEntityType.Name}_{string.Join("_", members)}";
+```
+`SetTriggerName` skips the suffix and the strategy, so its result is used as is for a single trigger.
 
 ### Generic triggers
 
