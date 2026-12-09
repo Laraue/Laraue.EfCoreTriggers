@@ -74,11 +74,14 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
             Action<Trigger<T, OldAndNewTableRefs<T>>> configuration)
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
+            return entityTypeBuilder.AddTrigger<T, OldAndNewTableRefs<T>>(
                 TriggerEvent.Update,
                 TriggerTime.Before,
-                configuration,
-                GetMemberNames(members));
+                trigger =>
+                {
+                    trigger.UpdateOf(members);
+                    configuration(trigger);
+                });
         }
 
         /// <summary>
@@ -99,11 +102,14 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
             Action<Trigger<T, OldAndNewTableRefs<T>>> configuration)
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
+            return entityTypeBuilder.AddTrigger<T, OldAndNewTableRefs<T>>(
                 TriggerEvent.Update,
                 TriggerTime.After,
-                configuration,
-                GetMemberNames(members));
+                trigger =>
+                {
+                    trigger.UpdateOf(members);
+                    configuration(trigger);
+                });
         }
 
         /// <summary>
@@ -254,47 +260,17 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
             this EntityTypeBuilder<T> entityTypeBuilder,
             TriggerEvent triggerEvent,
             TriggerTime triggerTime,
-            Action<Trigger<T, TRefs>> configureTrigger,
-            IReadOnlyList<string>? updateOfMemberNames = null)
+            Action<Trigger<T, TRefs>> configureTrigger)
             where T : class
             where TRefs : ITableRef<T>
         {
-            var trigger = new Trigger<T, TRefs>(triggerEvent, triggerTime, updateOfMemberNames);
+            var trigger = new Trigger<T, TRefs>(triggerEvent, triggerTime);
             
             configureTrigger.Invoke(trigger);
             
             return entityTypeBuilder.AddTrigger(trigger);
         }
         
-        private static IReadOnlyList<string> GetMemberNames<T>(Expression<Func<T, object?>> members)
-        {
-            var body = members.Body;
-
-            // Boxing of value type members.
-            while (body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
-            {
-                body = unary.Operand;
-            }
-
-            var names = body switch
-            {
-                MemberExpression { Member: var member, Expression: ParameterExpression } => new[] { member.Name },
-                NewExpression { Members: not null } newExpression when newExpression.Arguments
-                    .All(x => x is MemberExpression { Expression: ParameterExpression }) =>
-                    newExpression.Arguments.Select(x => ((MemberExpression)x).Member.Name).ToArray(),
-                _ => throw new ArgumentException(
-                    "Expression should select entity members, like x => x.Title or x => new { x.Title, x.Body }.",
-                    nameof(members)),
-            };
-
-            if (names.Length == 0)
-            {
-                throw new ArgumentException("At least one member should be selected.", nameof(members));
-            }
-
-            return names;
-        }
-
         /// <summary>
         /// Adds configured trigger definition to the <see cref="EntityTypeBuilder{T}"/>.
         /// </summary>

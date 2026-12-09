@@ -98,6 +98,8 @@ modelBuilder.Entity<Post>()
             .Insert(refs => new PostHistory { PostId = refs.New.Id, Title = refs.New.Title })));
 ```
 
+`AfterUpdateOf` is a shortcut for `AfterUpdate(trigger => trigger.UpdateOf(x => ...))`, the restriction can be set on any update trigger via `UpdateOf`.
+
 PostgreSQL, SQLite and Oracle use the native `UPDATE OF` clause.
 SQL Server has no such clause, so the body runs when any of the columns is in the `SET` list (`UPDATE(column)`), even if the value is the same.
 MySQL has no such clause either, so the body runs only when the value of any of the columns has actually changed.

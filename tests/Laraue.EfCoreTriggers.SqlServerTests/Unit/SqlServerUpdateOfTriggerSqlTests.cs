@@ -20,8 +20,8 @@ namespace Laraue.EfCoreTriggers.SqlServerTests.Unit
 
             var trigger = new Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>>(
                 TriggerEvent.Update,
-                TriggerTime.After,
-                new[] { nameof(SourceEntity.StringField), nameof(SourceEntity.IntValue) })
+                TriggerTime.After)
+                .UpdateOf(entity => new { entity.StringField, entity.IntValue })
                 .Action(action => action.Insert(refs => new DestinationEntity { StringField = refs.New.StringField }));
 
             var sql = visitor.GenerateCreateTriggerSql(trigger);
