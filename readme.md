@@ -297,6 +297,24 @@ The key can also override:
 Laraue.EfCoreTriggers.Common.Constants.AnnotationKey = "lc_trigger_"
 ```
 
+A single trigger can be named explicitly, this name wins over the naming strategy:
+```csharp
+.AfterUpdate(trigger => trigger
+    .SetTriggerName("PostChanged")
+    .Action(...))
+```
+The name is the trigger identity, names should be unique per entity. Changing it makes the migration drop and recreate the trigger.
+
+#### Names of `BeforeUpdateOf` / `AfterUpdateOf` triggers
+
+The members list is appended to the name made by the naming strategy, like `..._OF_TITLE_BODY`,
+so the trigger doesn't collide with a plain update trigger of the same entity.
+Databases limit identifiers length (63 bytes in PostgreSQL) and silently truncate longer names.
+If the name with the members list is longer than 63 characters, it is cut and a stable hash of the whole list is added
+(`..._OF_TITLE_3A9F21C4`), so different lists still get different names.
+The naming strategy function doesn't receive the members, use `SetTriggerName` if you need a specific name.
+`SetTriggerName` skips the suffix and the shortening, so its result is used as is.
+
 ### Generic triggers
 
 Define the generic trigger class inherits `GenericTrigger<BaseTriggerClass>`
