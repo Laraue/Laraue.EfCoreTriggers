@@ -35,7 +35,7 @@ public class PostgreSqlTriggerVisitor : BaseTriggerVisitor
             sql.AppendNewLine($"RETURN {tableRef};")
                 .AppendNewLine("END;")
                 .AppendNewLine($"${trigger.Name}$ LANGUAGE plpgsql;")
-                .AppendNewLine($"CREATE TRIGGER {trigger.Name} {GetTriggerTimeName(trigger.TriggerTime)} {trigger.TriggerEvent.ToString().ToUpper()}")
+                .AppendNewLine($"CREATE TRIGGER {trigger.Name} {GetTriggerTimeName(trigger.TriggerTime)} {GetTriggerEventSql(trigger, _sqlGenerator)}")
                 .AppendNewLine($"ON {_sqlGenerator.GetTableSql(trigger.TriggerEntityType)}")
                 .AppendNewLine($"FOR EACH ROW EXECUTE PROCEDURE {functionName}();");
         

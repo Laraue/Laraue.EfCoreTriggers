@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using Laraue.EfCoreTriggers.Common.Migrations;
 using Laraue.EfCoreTriggers.Common.SqlGeneration;
@@ -54,6 +56,46 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
                 TriggerEvent.Update,
                 TriggerTime.Before,
                 configuration);
+        }
+
+        /// <summary>
+        /// Execute SQL before the passed members of entity will be updated.
+        /// </summary>
+        /// <param name="entityTypeBuilder">Entity builder.</param>
+        /// <param name="members">
+        /// Members the trigger is restricted to, like <c>x => x.Title</c> or <c>x => new { x.Title, x.Body }</c>.
+        /// </param>
+        /// <param name="configuration">Action to execute.</param>
+        /// <typeparam name="T">Entity should be updated.</typeparam>
+        /// <returns></returns>
+        public static EntityTypeBuilder<T> BeforeUpdateOf<T>(
+            this EntityTypeBuilder<T> entityTypeBuilder,
+            Expression<Func<T, object?>> members,
+            Action<Trigger<T, OldAndNewTableRefs<T>>> configuration)
+            where T : class
+        {
+            return entityTypeBuilder.AddUpdateOfTrigger(TriggerTime.Before, members, configuration);
+        }
+
+        /// <summary>
+        /// Execute SQL after the passed members of entity were updated.
+        /// SQL Server and MySQL have no native support of it, for them the trigger body is executed
+        /// when the column is in the SET list (SQL Server) or when its value has changed (MySQL).
+        /// </summary>
+        /// <param name="entityTypeBuilder">Entity builder.</param>
+        /// <param name="members">
+        /// Members the trigger is restricted to, like <c>x => x.Title</c> or <c>x => new { x.Title, x.Body }</c>.
+        /// </param>
+        /// <param name="configuration">Action to execute.</param>
+        /// <typeparam name="T">Entity that was updated.</typeparam>
+        /// <returns></returns>
+        public static EntityTypeBuilder<T> AfterUpdateOf<T>(
+            this EntityTypeBuilder<T> entityTypeBuilder,
+            Expression<Func<T, object?>> members,
+            Action<Trigger<T, OldAndNewTableRefs<T>>> configuration)
+            where T : class
+        {
+            return entityTypeBuilder.AddUpdateOfTrigger(TriggerTime.After, members, configuration);
         }
 
         /// <summary>
@@ -215,6 +257,55 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
             return entityTypeBuilder.AddTrigger(trigger);
         }
         
+        private static EntityTypeBuilder<T> AddUpdateOfTrigger<T>(
+            this EntityTypeBuilder<T> entityTypeBuilder,
+            TriggerTime triggerTime,
+            Expression<Func<T, object?>> members,
+            Action<Trigger<T, OldAndNewTableRefs<T>>> configureTrigger)
+            where T : class
+        {
+            var memberNames = GetMemberNames(members);
+
+            var trigger = new Trigger<T, OldAndNewTableRefs<T>>(TriggerEvent.Update, triggerTime);
+            var defaultName = trigger.Name;
+
+            configureTrigger.Invoke(trigger);
+
+            // The name differs from the default one only if it was set via SetTriggerName.
+            var isNameSetExplicitly = trigger.Name != defaultName;
+
+            return entityTypeBuilder.AddTrigger(new UpdateOfTrigger(trigger, memberNames, isNameSetExplicitly));
+        }
+
+        private static IReadOnlyList<string> GetMemberNames<T>(Expression<Func<T, object?>> members)
+        {
+            var body = members.Body;
+
+            // Boxing of value type members.
+            while (body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
+            {
+                body = unary.Operand;
+            }
+
+            var names = body switch
+            {
+                MemberExpression { Member: var member, Expression: ParameterExpression } => new[] { member.Name },
+                NewExpression { Members: not null } newExpression when newExpression.Arguments
+                    .All(x => x is MemberExpression { Expression: ParameterExpression }) =>
+                    newExpression.Arguments.Select(x => ((MemberExpression)x).Member.Name).ToArray(),
+                _ => throw new ArgumentException(
+                    "Expression should select entity members, like x => x.Title or x => new { x.Title, x.Body }.",
+                    nameof(members)),
+            };
+
+            if (names.Length == 0)
+            {
+                throw new ArgumentException("At least one member should be selected.", nameof(members));
+            }
+
+            return names;
+        }
+
         /// <summary>
         /// Adds configured trigger definition to the <see cref="EntityTypeBuilder{T}"/>.
         /// </summary>

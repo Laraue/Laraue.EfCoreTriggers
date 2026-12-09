@@ -87,6 +87,21 @@ TriggerFunctions.GetColumnName<Transaction>(transaction => transaction.Value);
 | After Delete      | +          | +          | +      | +     | +      |
 | Instead Of Delete | +          | +          | +      | -     | +      | 
 
+### Triggers on specific columns
+
+`BeforeUpdateOf` and `AfterUpdateOf` fire only when the listed columns are updated.
+
+```csharp
+modelBuilder.Entity<Post>()
+    .AfterUpdateOf(x => new { x.Title, x.Body }, trigger => trigger
+        .Action(action => action
+            .Insert(refs => new PostHistory { PostId = refs.New.Id, Title = refs.New.Title })));
+```
+
+PostgreSQL, SQLite and Oracle use the native `UPDATE OF` clause.
+SQL Server has no such clause, so the body runs when any of the columns is in the `SET` list (`UPDATE(column)`), even if the value is the same.
+MySQL has no such clause either, so the body runs only when the value of any of the columns has actually changed.
+
 ### Available actions after trigger has worked
 
 - Insert
@@ -281,6 +296,33 @@ The key can also override:
 ```csharp
 Laraue.EfCoreTriggers.Common.Constants.AnnotationKey = "lc_trigger_"
 ```
+
+A single trigger can be named explicitly, this name wins over the naming strategy:
+```csharp
+.AfterUpdate(trigger => trigger
+    .SetTriggerName("PostChanged")
+    .Action(...))
+```
+The name is the trigger identity, names should be unique per entity. Changing it makes the migration drop and recreate the trigger.
+
+#### Names of `BeforeUpdateOf` / `AfterUpdateOf` triggers
+
+The name made by the naming strategy gets the suffix `_OF_` and a hash of the members list,
+like `..._OF_3A9F21C4`. It keeps the trigger from colliding with a plain update trigger of the same entity
+and with `...Of` triggers of other members. The suffix has the same length for any members list,
+so a long list doesn't exceed the identifier limit of the database (63 bytes in PostgreSQL).
+The hash is stable, so the name doesn't change between runs.
+
+The strategy function above doesn't receive the members. To use them in the name set the function
+that is used only for such triggers, its result is used as is:
+```csharp
+Laraue.EfCoreTriggers.Common.Constants.GetTriggerNameWithMembers = (
+    TriggerTime triggerTime,
+    TriggerEvent triggerEvent,
+    Type triggerEntityType,
+    IReadOnlyList<string> members) => $"{triggerTime}_{triggerEvent}_{triggerEntityType.Name}_{string.Join("_", members)}";
+```
+`SetTriggerName` skips the suffix and the strategy, so its result is used as is for a single trigger.
 
 ### Generic triggers
 
