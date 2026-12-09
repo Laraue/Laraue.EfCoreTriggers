@@ -67,7 +67,7 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
 
             if (UpdateOfMemberNames.Count > 0)
             {
-                triggerName += "_OF_" + string.Join("_", UpdateOfMemberNames).ToUpper();
+                triggerName = AppendMembersToName(triggerName, UpdateOfMemberNames);
             }
 
             Name = GetFullTriggerName(triggerName);
@@ -99,6 +99,39 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
             Actions.Add(action);
 
             return this;
+        }
+
+        /// <summary>
+        /// Databases limit identifiers length (63 bytes in PostgreSQL) and silently truncate longer names,
+        /// so with a long members list two triggers could get the same name. In that case
+        /// the name is shortened and a stable hash of the whole list is added to keep it unique.
+        /// </summary>
+        private static string AppendMembersToName(string triggerName, IReadOnlyList<string> memberNames)
+        {
+            const int maxNameLength = 63;
+            const int hashLength = 8;
+
+            var members = string.Join("_", memberNames).ToUpper();
+            var fullName = $"{triggerName}_OF_{members}";
+
+            if (Constants.AnnotationKey.Length + fullName.Length <= maxNameLength)
+            {
+                return fullName;
+            }
+
+            // FNV-1a, string.GetHashCode is randomized between runs and would break migrations.
+            var hash = 2166136261u;
+            foreach (var c in members)
+            {
+                hash = (hash ^ c) * 16777619u;
+            }
+
+            var suffix = $"_{hash:X8}";
+            var maxPrefixLength = maxNameLength - Constants.AnnotationKey.Length - suffix.Length;
+
+            var prefix = fullName.Length > maxPrefixLength ? fullName.Substring(0, maxPrefixLength) : fullName;
+
+            return prefix + suffix;
         }
 
         private string GetFullTriggerName(string triggerName)

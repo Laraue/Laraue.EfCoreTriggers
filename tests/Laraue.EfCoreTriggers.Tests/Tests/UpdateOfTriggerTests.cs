@@ -32,5 +32,26 @@ namespace Laraue.EfCoreTriggers.Tests.Tests
                 TriggerTime.After,
                 new[] { nameof(SourceEntity.StringField) }));
         }
+
+        [Fact]
+        public void Name_ShouldFitIdentifierLimitAndStayUnique_WhenMembersListIsLong()
+        {
+            var first = CreateTrigger("Property01", "Property02", "Property03", "Property04", "Property05", "Property06");
+            var second = CreateTrigger("Property01", "Property02", "Property03", "Property04", "Property05", "Property07");
+            var firstAgain = CreateTrigger("Property01", "Property02", "Property03", "Property04", "Property05", "Property06");
+
+            Assert.True(first.Name.Length <= 63);
+            Assert.True(second.Name.Length <= 63);
+            Assert.NotEqual(first.Name, second.Name);
+            Assert.Equal(first.Name, firstAgain.Name);
+        }
+
+        private static Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>> CreateTrigger(params string[] members)
+        {
+            return new Trigger<SourceEntity, OldAndNewTableRefs<SourceEntity>>(
+                TriggerEvent.Update,
+                TriggerTime.After,
+                members);
+        }
     }
 }
