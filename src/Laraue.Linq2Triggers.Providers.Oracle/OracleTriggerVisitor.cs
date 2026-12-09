@@ -29,7 +29,7 @@ public class OracleTriggerVisitor : BaseTriggerVisitor
             .ToArray();
         
         var sql = SqlBuilder.FromString($"CREATE TRIGGER {trigger.Name}")
-            .AppendNewLine($"{triggerTimeName} {trigger.TriggerEvent.ToString().ToUpper()} ON {_sqlGenerator.GetTableSql(trigger.TriggerEntityType)}")
+            .AppendNewLine($"{triggerTimeName} {GetTriggerEventSql(trigger, _sqlGenerator)} ON {_sqlGenerator.GetTableSql(trigger.TriggerEntityType)}")
             .AppendNewLine("FOR EACH ROW")
             .AppendNewLine("BEGIN")
             .WithIdent(triggerSql => triggerSql.AppendViaNewLine(actionsSql))

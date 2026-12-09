@@ -87,6 +87,21 @@ TriggerFunctions.GetColumnName<Transaction>(transaction => transaction.Value);
 | After Delete      | +          | +          | +      | +     | +      |
 | Instead Of Delete | +          | +          | +      | -     | +      | 
 
+### Triggers on specific columns
+
+`BeforeUpdateOf` and `AfterUpdateOf` fire only when the listed columns are updated.
+
+```csharp
+modelBuilder.Entity<Post>()
+    .AfterUpdateOf(x => new { x.Title, x.Body }, trigger => trigger
+        .Action(action => action
+            .Insert(refs => new PostHistory { PostId = refs.New.Id, Title = refs.New.Title })));
+```
+
+PostgreSQL, SQLite and Oracle use the native `UPDATE OF` clause.
+SQL Server has no such clause, so the body runs when any of the columns is in the `SET` list (`UPDATE(column)`), even if the value is the same.
+MySQL has no such clause either, so the body runs only when the value of any of the columns has actually changed.
+
 ### Available actions after trigger has worked
 
 - Insert

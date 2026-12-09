@@ -25,6 +25,12 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Abstractions
         TriggerTime TriggerTime { get; }
 
         /// <summary>
+        /// Names of the entity members the update trigger is restricted to.
+        /// Empty when the trigger should fire on any update.
+        /// </summary>
+        IReadOnlyList<string> UpdateOfMemberNames { get; }
+
+        /// <summary>
         /// Entity CLR type the trigger belongs to.
         /// </summary>
         Type TriggerEntityType { get; }

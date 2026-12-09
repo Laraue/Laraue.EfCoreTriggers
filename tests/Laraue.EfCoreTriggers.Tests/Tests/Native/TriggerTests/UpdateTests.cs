@@ -158,5 +158,64 @@ namespace Laraue.EfCoreTriggers.Tests.Tests.Native.TriggerTests
             Assert.Equal(2, saved.UniqueIdentifier);
             Assert.Equal(25, saved.DecimalValue);
         }
+
+        [Fact]
+        public void UpdateOfTrigger_ShouldFire_WhenListedColumnUpdated()
+        {
+            Action<EntityTypeBuilder<SourceEntity>> builder = x =>
+                x.AfterUpdateOf(entity => entity.StringField, trigger => trigger
+                    .Action(action => action
+                        .Insert(tableRefs => new DestinationEntity
+                        {
+                            StringField = tableRefs.New.StringField
+                        })));
+
+            using var dbContext = CreateDbContext(builder);
+            dbContext.Save(new SourceEntity { StringField = "ab" });
+            dbContext.Update(x => x.SourceEntities, x => x.StringField = "dc");
+
+            var saved = Assert.Single(dbContext.DestinationEntities);
+            Assert.Equal("dc", saved.StringField);
+        }
+
+        [Fact]
+        public void UpdateOfTrigger_ShouldNotFire_WhenOtherColumnUpdated()
+        {
+            Action<EntityTypeBuilder<SourceEntity>> builder = x =>
+                x.AfterUpdateOf(entity => entity.StringField, trigger => trigger
+                    .Action(action => action
+                        .Insert(tableRefs => new DestinationEntity
+                        {
+                            StringField = tableRefs.New.StringField
+                        })));
+
+            using var dbContext = CreateDbContext(builder);
+            dbContext.Save(new SourceEntity { StringField = "ab", IntValue = 1 });
+            dbContext.Update(x => x.SourceEntities, x => x.IntValue = 2);
+
+            Assert.Empty(dbContext.DestinationEntities);
+        }
+
+        [Fact]
+        public void UpdateOfTrigger_ShouldFire_WhenAnyOfListedColumnsUpdated()
+        {
+            Action<EntityTypeBuilder<SourceEntity>> builder = x =>
+                x.AfterUpdateOf(entity => new { entity.StringField, entity.IntValue }, trigger => trigger
+                    .Action(action => action
+                        .Insert(tableRefs => new DestinationEntity
+                        {
+                            IntValue = tableRefs.New.IntValue
+                        })));
+
+            using var dbContext = CreateDbContext(builder);
+            dbContext.Save(new SourceEntity { StringField = "ab", IntValue = 1, DecimalValue = 1 });
+
+            dbContext.Update(x => x.SourceEntities, x => x.DecimalValue = 2);
+            Assert.Empty(dbContext.DestinationEntities);
+
+            dbContext.Update(x => x.SourceEntities, x => x.IntValue = 5);
+            var saved = Assert.Single(dbContext.DestinationEntities);
+            Assert.Equal(5, saved.IntValue);
+        }
     }
 }

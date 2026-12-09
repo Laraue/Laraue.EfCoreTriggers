@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Laraue.Linq2Triggers.Core.SqlGeneration;
 using Laraue.Linq2Triggers.Core.TriggerBuilders;
 using ITrigger = Laraue.Linq2Triggers.Core.TriggerBuilders.Abstractions.ITrigger;
 
@@ -44,6 +45,25 @@ namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
             }
 
             return triggerTypeName;
+        }
+
+        /// <summary>
+        /// Returns the trigger event as it is written in CREATE TRIGGER statements,
+        /// like <c>UPDATE</c> or <c>UPDATE OF "Title", "Body"</c>.
+        /// </summary>
+        protected static string GetTriggerEventSql(ITrigger trigger, ISqlGenerator sqlGenerator)
+        {
+            var eventName = trigger.TriggerEvent.ToString().ToUpper();
+
+            if (trigger.UpdateOfMemberNames.Count == 0)
+            {
+                return eventName;
+            }
+
+            var columns = trigger.UpdateOfMemberNames
+                .Select(name => sqlGenerator.GetColumnSql(trigger.TriggerEntityType, name, ArgumentType.None));
+
+            return $"{eventName} OF {string.Join(", ", columns)}";
         }
 
         /// <inheritdoc />

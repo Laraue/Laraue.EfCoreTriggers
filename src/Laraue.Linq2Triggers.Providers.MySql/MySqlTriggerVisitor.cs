@@ -1,6 +1,7 @@
 ﻿using System.Linq;
 using Laraue.Linq2Triggers.Core;
 using Laraue.Linq2Triggers.Core.SqlGeneration;
+using Laraue.Linq2Triggers.Core.TriggerBuilders;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.Abstractions;
 using Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors;
 
@@ -32,7 +33,28 @@ public class MySqlTriggerVisitor : BaseTriggerVisitor
             .AppendNewLine($"{triggerTimeName} {trigger.TriggerEvent.ToString().ToUpper()} ON {_sqlGenerator.GetTableSql(trigger.TriggerEntityType)}")
             .AppendNewLine("FOR EACH ROW")
             .AppendNewLine("BEGIN")
-            .WithIdent(triggerSql => triggerSql.AppendViaNewLine(actionsSql))
+            .WithIdent(triggerSql =>
+            {
+                if (trigger.UpdateOfMemberNames.Count == 0)
+                {
+                    triggerSql.AppendViaNewLine(actionsSql);
+                    return;
+                }
+
+                // MySQL has no UPDATE OF clause, so the trigger fires on every update
+                // and the body is executed only when any of the columns has changed.
+                var changedSql = trigger.UpdateOfMemberNames.Select(name =>
+                {
+                    var newColumn = _sqlGenerator.GetColumnSql(trigger.TriggerEntityType, name, ArgumentType.New);
+                    var oldColumn = _sqlGenerator.GetColumnSql(trigger.TriggerEntityType, name, ArgumentType.Old);
+
+                    return $"NOT ({newColumn} <=> {oldColumn})";
+                });
+
+                triggerSql.Append($"IF {string.Join(" OR ", changedSql)} THEN")
+                    .WithIdent(body => body.AppendViaNewLine(actionsSql))
+                    .AppendNewLine("END IF;");
+            })
             .AppendNewLine("END");
         
         return sql;

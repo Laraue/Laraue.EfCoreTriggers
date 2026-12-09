@@ -37,7 +37,7 @@ public class SqliteTriggerVisitor : BaseTriggerVisitor
             var tableName = _sqlGenerator.GetTableSql(trigger.TriggerEntityType);
             
             sql.Append($"CREATE TRIGGER {trigger.Name}{postfix}")
-                .AppendNewLine($"{triggerTimeName} {trigger.TriggerEvent.ToString().ToUpper()} ON {tableName}")
+                .AppendNewLine($"{triggerTimeName} {GetTriggerEventSql(trigger, _sqlGenerator)} ON {tableName}")
                 .Append(action)
                 .AppendNewLine("END;");
         }
