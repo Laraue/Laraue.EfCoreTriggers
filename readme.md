@@ -83,9 +83,26 @@ TriggerFunctions.GetColumnName<Transaction>(transaction => transaction.Value);
 | Before Update     | +          | -          | +      | +     | +      |
 | After Update      | +          | +          | +      | +     | +      |
 | Instead Of Update | +          | +          | +      | -     | +      |
+| Before Update Of  | +          | -          | +      | +     | +      |
+| After Update Of   | +          | +          | +      | +     | +      |
 | Before Delete     | +          | -          | +      | +     | +      |
 | After Delete      | +          | +          | +      | +     | +      |
 | Instead Of Delete | +          | +          | +      | -     | +      | 
+
+### Triggers on specific columns
+
+`BeforeUpdateOf` and `AfterUpdateOf` fire only when the listed columns are updated.
+
+```csharp
+modelBuilder.Entity<Post>()
+    .AfterUpdateOf(x => new { x.Title, x.Body }, trigger => trigger
+        .Action(action => action
+            .Insert(refs => new PostHistory { PostId = refs.New.Id, Title = refs.New.Title })));
+```
+
+PostgreSQL, SQLite and Oracle use the native `UPDATE OF` clause.
+SQL Server has no such clause, so the body runs when any of the columns is in the `SET` list (`UPDATE(column)`), even if the value is the same.
+MySQL has no such clause either, so the body runs only when the value of any of the columns has actually changed.
 
 ### Available actions after trigger has worked
 
@@ -271,7 +288,7 @@ modelBuilder.Entity<Transaction>()
 
 Trigger naming strategy can be changed replacing the function:
 ```cs
-Laraue.EfCoreTriggers.Common.Constants.GetTriggerName = (
+Laraue.Linq2Triggers.Core.Constants.GetTriggerName = (
     TriggerTime triggerTime,
     TriggerEvent triggerEvent,
     Type triggerEntityType) => $"{triggerTime}_{triggerEvent}_{triggerEntityType.Name}".ToLower();
@@ -279,8 +296,37 @@ Laraue.EfCoreTriggers.Common.Constants.GetTriggerName = (
 Trigger name always starts with the annotation key as soon as no other way found to determine trigger annotations.
 The key can also override:
 ```csharp
-Laraue.EfCoreTriggers.Common.Constants.AnnotationKey = "lc_trigger_"
+Laraue.Linq2Triggers.Core.Constants.AnnotationKey = "lc_trigger_"
 ```
+
+A single trigger can be named explicitly, this name wins over the naming strategy:
+```csharp
+.AfterUpdate(trigger => trigger
+    .SetTriggerName("PostChanged")
+    .Action(...))
+```
+The name is the trigger identity, names should be unique per entity. Changing it makes the migration drop and recreate the trigger.
+
+#### Names of `BeforeUpdateOf` / `AfterUpdateOf` triggers
+
+Such triggers are named by `Constants.GetTriggerNameWithMembers`. By default it takes the name made
+by `Constants.GetTriggerName` and adds the suffix `_OF_` and a hash of the members list,
+like `..._OF_3A9F21C4`. It keeps the trigger from colliding with a plain update trigger of the same entity
+and with `...Of` triggers of other members. The suffix has the same length (12 characters) for any members list,
+so a long list doesn't make the name longer. The whole name still has to fit the identifier limit
+of the database (63 bytes in PostgreSQL), for a long entity name use `SetTriggerName`.
+The hash is stable, so the name doesn't change between runs.
+
+To build the name another way, for example from the members themselves, replace the function,
+its result is used as is:
+```csharp
+Laraue.Linq2Triggers.Core.Constants.GetTriggerNameWithMembers = (
+    TriggerTime triggerTime,
+    TriggerEvent triggerEvent,
+    Type triggerEntityType,
+    IReadOnlyList<string> members) => $"{triggerTime}_{triggerEvent}_{triggerEntityType.Name}_{string.Join("_", members)}";
+```
+`SetTriggerName` skips the suffix and the strategy, so its result is used as is for a single trigger.
 
 ### Generic triggers
 
