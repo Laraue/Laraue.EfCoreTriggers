@@ -1,4 +1,5 @@
 using System;
+using System.Linq.Expressions;
 using Laraue.EfCoreTriggers.Common.Extensions;
 using Laraue.EfCoreTriggers.Tests;
 using Laraue.EfCoreTriggers.Tests.Infrastructure;
@@ -46,6 +47,46 @@ namespace Laraue.EfCoreTriggers.PostgreSqlTests.Unit
             Assert.Empty(differ.GetDifferences(first.GetRelationalModel(), second.GetRelationalModel()));
             Assert.False(differ.HasDifferences(first.GetRelationalModel(), second.GetRelationalModel()));
         }
+
+        [Fact]
+        public void HasDifferences_IsFalse_WhenTheUpdateOfTriggersAreTheSame()
+        {
+            var first = CreateContext(entity => AddUpdateOfTrigger(entity, x => new { x.StringField, x.IntValue }));
+            var second = CreateContext(entity => AddUpdateOfTrigger(entity, x => new { x.StringField, x.IntValue }));
+            var differ = second.GetService<IMigrationsModelDiffer>();
+
+            Assert.False(differ.HasDifferences(first.GetRelationalModel(), second.GetRelationalModel()));
+        }
+
+        [Fact]
+        public void HasDifferences_IsTrue_WhenTheUpdateOfMembersChanged()
+        {
+            var first = CreateContext(entity => AddUpdateOfTrigger(entity, x => x.StringField));
+            var second = CreateContext(entity => AddUpdateOfTrigger(entity, x => new { x.StringField, x.IntValue }));
+            var differ = second.GetService<IMigrationsModelDiffer>();
+
+            Assert.True(differ.HasDifferences(first.GetRelationalModel(), second.GetRelationalModel()));
+        }
+
+        [Fact]
+        public void HasDifferences_IsTrue_WhenThePlainUpdateTriggerBecameUpdateOf()
+        {
+            var first = CreateContext(entity => entity
+                .AfterUpdate(trigger => trigger
+                    .Action(action => action
+                        .Insert(refs => new DestinationEntity { StringField = refs.New.StringField }))));
+            var second = CreateContext(entity => AddUpdateOfTrigger(entity, x => x.StringField));
+            var differ = second.GetService<IMigrationsModelDiffer>();
+
+            Assert.True(differ.HasDifferences(first.GetRelationalModel(), second.GetRelationalModel()));
+        }
+
+        private static void AddUpdateOfTrigger(
+            EntityTypeBuilder<SourceEntity> entity,
+            Expression<Func<SourceEntity, object>> members) => entity
+            .AfterUpdateOf(members, trigger => trigger
+                .Action(action => action
+                    .Insert(refs => new DestinationEntity { StringField = refs.New.StringField })));
 
         private static void AddInsertTrigger(EntityTypeBuilder<SourceEntity> entity) => entity
             .AfterInsert(trigger => trigger
