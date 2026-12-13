@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Laraue.EfCoreTriggers.Common.Extensions;
 using Laraue.EfCoreTriggers.Tests.Infrastructure;
 using Laraue.Linq2Triggers.Core;
@@ -89,6 +90,41 @@ namespace Laraue.EfCoreTriggers.Tests.Tests
 
             Assert.Throws<ArgumentException>(() =>
                 entityBuilder.AfterUpdateOf(x => x.IntValue + 1, trigger => { }));
+        }
+
+        [Fact]
+        public void Name_ShouldNotDependOnCurrentCulture()
+        {
+            var originalCulture = CultureInfo.CurrentCulture;
+            string invariantName;
+            string turkishName;
+
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                invariantName = Restrict(CreateTrigger(), "StringField", "IntValue").Name;
+
+                // "i".ToUpper() is "İ" in Turkish.
+                CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+                turkishName = Restrict(CreateTrigger(), "StringField", "IntValue").Name;
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+
+            Assert.EndsWith(invariantName[invariantName.IndexOf("_OF_", StringComparison.Ordinal)..], turkishName);
+        }
+
+        [Fact]
+        public void AfterUpdateOf_ShouldThrow_WhenMemberIsNotMappedProperty()
+        {
+            var entityBuilder = new ModelBuilder().Entity<SourceEntity>();
+
+            var exception = Assert.Throws<ArgumentException>(() =>
+                entityBuilder.AfterUpdateOf(x => x.RelatedEntities, trigger => { }));
+
+            Assert.Contains(nameof(SourceEntity.RelatedEntities), exception.Message);
         }
 
         private static UpdateOfTrigger Restrict(
