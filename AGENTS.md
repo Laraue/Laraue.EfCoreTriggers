@@ -26,6 +26,9 @@ here identical to `master`, a different build with the same version would be ski
 2. When migrations are diffed, `TriggerModelDiffer.ConvertTriggerAnnotationsToSql` replaces each annotation
    value with `ITriggerVisitor.GenerateCreateTriggerSql(trigger)`. The SQL string is what migrations compare,
    so any change of the generated SQL or of the name recreates the trigger in the user's next migration.
+   The model is cached and shared between contexts, and on EF Core 5–8 its annotations are a `SortedDictionary`
+   that EF Core enumerates directly: never write into it. The conversion builds a converted copy and swaps it in
+   with one assignment (#88, concurrent `CreateTables()` threw "Collection was modified").
 3. Trigger names come from `Constants.GetTriggerName`; triggers restricted to columns (`BeforeUpdateOf` /
    `AfterUpdateOf`) use `Constants.GetTriggerNameWithMembers`, which by default appends `_OF_` + an FNV-1a
    hash of the members. Defaults live in `Constants` as private `...Internal` methods; keep new naming
