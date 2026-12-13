@@ -83,6 +83,8 @@ TriggerFunctions.GetColumnName<Transaction>(transaction => transaction.Value);
 | Before Update     | +          | -          | +      | +     | +      |
 | After Update      | +          | +          | +      | +     | +      |
 | Instead Of Update | +          | +          | +      | -     | +      |
+| Before Update Of  | +          | -          | +      | +     | +      |
+| After Update Of   | +          | +          | +      | +     | +      |
 | Before Delete     | +          | -          | +      | +     | +      |
 | After Delete      | +          | +          | +      | +     | +      |
 | Instead Of Delete | +          | +          | +      | -     | +      | 
@@ -309,8 +311,9 @@ The name is the trigger identity, names should be unique per entity. Changing it
 
 The name made by the naming strategy gets the suffix `_OF_` and a hash of the members list,
 like `..._OF_3A9F21C4`. It keeps the trigger from colliding with a plain update trigger of the same entity
-and with `...Of` triggers of other members. The suffix has the same length for any members list,
-so a long list doesn't exceed the identifier limit of the database (63 bytes in PostgreSQL).
+and with `...Of` triggers of other members. The suffix has the same length (12 characters) for any members list,
+so a long list doesn't make the name longer. The whole name still has to fit the identifier limit
+of the database (63 bytes in PostgreSQL), for a long entity name use `SetTriggerName`.
 The hash is stable, so the name doesn't change between runs.
 
 The strategy function above doesn't receive the members. To use them in the name set the function

@@ -80,8 +80,9 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
         private static string AppendMembersToName(string triggerName, IReadOnlyList<string> memberNames)
         {
             // FNV-1a, string.GetHashCode is randomized between runs and would break migrations.
+            // Invariant upper case: the current culture would change the name on some machines (tr-TR: i -> İ).
             var hash = 2166136261u;
-            foreach (var c in string.Join("_", memberNames).ToUpper())
+            foreach (var c in string.Join("_", memberNames).ToUpperInvariant())
             {
                 hash = (hash ^ c) * 16777619u;
             }

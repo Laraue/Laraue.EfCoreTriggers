@@ -266,6 +266,16 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         {
             var memberNames = GetMemberNames(members);
 
+            foreach (var memberName in memberNames)
+            {
+                if (entityTypeBuilder.Metadata.FindProperty(memberName) is null)
+                {
+                    throw new ArgumentException(
+                        $"Member {memberName} is not a mapped property of {typeof(T).Name}, only columns can be passed.",
+                        nameof(members));
+                }
+            }
+
             var trigger = new Trigger<T, OldAndNewTableRefs<T>>(TriggerEvent.Update, triggerTime);
             var defaultName = trigger.Name;
 
