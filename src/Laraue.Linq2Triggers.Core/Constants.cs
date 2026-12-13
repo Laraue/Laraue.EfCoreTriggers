@@ -31,11 +31,12 @@ namespace Laraue.Linq2Triggers.Core
         /// <summary>
         /// The function that is used to generate names of the triggers restricted to the specific members
         /// (BeforeUpdateOf, AfterUpdateOf). Receives the member names too.
-        /// When it is not set, the result of <see cref="GetTriggerName"/> is used with the suffix
+        /// By default the result of <see cref="GetTriggerName"/> is used with the suffix
         /// <c>_OF_</c> and a hash of the members list.
         /// <remarks>The same restrictions as for <see cref="GetTriggerName"/> are applied.</remarks>
         /// </summary>
-        public static Func<TriggerTime, TriggerEvent, Type, IReadOnlyList<string>, string>? GetTriggerNameWithMembers { get; set; }
+        public static Func<TriggerTime, TriggerEvent, Type, IReadOnlyList<string>, string> GetTriggerNameWithMembers { get; set; }
+            = GetTriggerNameWithMembersInternal;
 
         private static string GetTriggerNameInternal(
             TriggerTime triggerTime,
@@ -43,6 +44,28 @@ namespace Laraue.Linq2Triggers.Core
             Type triggerEntityType)
         {
             return $"{triggerTime}_{triggerEvent}_{triggerEntityType.Name}".ToUpper();
+        }
+
+        /// <summary>
+        /// The members list is represented by its hash: the name length does not depend on the list size
+        /// (databases limit identifiers and silently truncate longer names) and different lists
+        /// can not get the same name.
+        /// </summary>
+        private static string GetTriggerNameWithMembersInternal(
+            TriggerTime triggerTime,
+            TriggerEvent triggerEvent,
+            Type triggerEntityType,
+            IReadOnlyList<string> memberNames)
+        {
+            // FNV-1a, string.GetHashCode is randomized between runs and would break migrations.
+            // Invariant upper case: the current culture would change the name on some machines (tr-TR: i -> İ).
+            var hash = 2166136261u;
+            foreach (var c in string.Join("_", memberNames).ToUpperInvariant())
+            {
+                hash = (hash ^ c) * 16777619u;
+            }
+
+            return $"{GetTriggerName(triggerTime, triggerEvent, triggerEntityType)}_OF_{hash:X8}";
         }
     }
 }

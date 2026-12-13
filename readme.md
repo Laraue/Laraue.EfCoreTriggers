@@ -288,7 +288,7 @@ modelBuilder.Entity<Transaction>()
 
 Trigger naming strategy can be changed replacing the function:
 ```cs
-Laraue.EfCoreTriggers.Common.Constants.GetTriggerName = (
+Laraue.Linq2Triggers.Core.Constants.GetTriggerName = (
     TriggerTime triggerTime,
     TriggerEvent triggerEvent,
     Type triggerEntityType) => $"{triggerTime}_{triggerEvent}_{triggerEntityType.Name}".ToLower();
@@ -296,7 +296,7 @@ Laraue.EfCoreTriggers.Common.Constants.GetTriggerName = (
 Trigger name always starts with the annotation key as soon as no other way found to determine trigger annotations.
 The key can also override:
 ```csharp
-Laraue.EfCoreTriggers.Common.Constants.AnnotationKey = "lc_trigger_"
+Laraue.Linq2Triggers.Core.Constants.AnnotationKey = "lc_trigger_"
 ```
 
 A single trigger can be named explicitly, this name wins over the naming strategy:
@@ -309,17 +309,18 @@ The name is the trigger identity, names should be unique per entity. Changing it
 
 #### Names of `BeforeUpdateOf` / `AfterUpdateOf` triggers
 
-The name made by the naming strategy gets the suffix `_OF_` and a hash of the members list,
+Such triggers are named by `Constants.GetTriggerNameWithMembers`. By default it takes the name made
+by `Constants.GetTriggerName` and adds the suffix `_OF_` and a hash of the members list,
 like `..._OF_3A9F21C4`. It keeps the trigger from colliding with a plain update trigger of the same entity
 and with `...Of` triggers of other members. The suffix has the same length (12 characters) for any members list,
 so a long list doesn't make the name longer. The whole name still has to fit the identifier limit
 of the database (63 bytes in PostgreSQL), for a long entity name use `SetTriggerName`.
 The hash is stable, so the name doesn't change between runs.
 
-The strategy function above doesn't receive the members. To use them in the name set the function
-that is used only for such triggers, its result is used as is:
+To build the name another way, for example from the members themselves, replace the function,
+its result is used as is:
 ```csharp
-Laraue.EfCoreTriggers.Common.Constants.GetTriggerNameWithMembers = (
+Laraue.Linq2Triggers.Core.Constants.GetTriggerNameWithMembers = (
     TriggerTime triggerTime,
     TriggerEvent triggerEvent,
     Type triggerEntityType,

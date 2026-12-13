@@ -58,6 +58,25 @@ namespace Laraue.EfCoreTriggers.Tests.Tests
         }
 
         [Fact]
+        public void Name_ShouldBeBasedOnGetTriggerName_WhenGetTriggerNameWithMembersNotChanged()
+        {
+            var original = Constants.GetTriggerName;
+
+            try
+            {
+                Constants.GetTriggerName = (_, _, type) => $"custom_{type.Name}";
+
+                var trigger = Restrict(CreateTrigger(), "StringField");
+
+                Assert.Matches($"^{Constants.AnnotationKey}custom_SourceEntity_OF_[0-9A-F]{{8}}$", trigger.Name);
+            }
+            finally
+            {
+                Constants.GetTriggerName = original;
+            }
+        }
+
+        [Fact]
         public void Name_ShouldBeKept_WhenSetExplicitly()
         {
             var inner = CreateTrigger().SetTriggerName("PostTitleChanged");

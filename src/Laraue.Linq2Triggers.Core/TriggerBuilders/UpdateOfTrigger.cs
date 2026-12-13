@@ -63,31 +63,13 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
 
         private static string GetName(ITrigger trigger, IReadOnlyList<string> memberNames)
         {
-            var triggerName = Constants.GetTriggerNameWithMembers is { } getName
-                ? getName(trigger.TriggerTime, trigger.TriggerEvent, trigger.TriggerEntityType, memberNames)
-                : AppendMembersToName(
-                    Constants.GetTriggerName(trigger.TriggerTime, trigger.TriggerEvent, trigger.TriggerEntityType),
-                    memberNames);
+            var triggerName = Constants.GetTriggerNameWithMembers(
+                trigger.TriggerTime,
+                trigger.TriggerEvent,
+                trigger.TriggerEntityType,
+                memberNames);
 
             return $"{Constants.AnnotationKey}{triggerName}";
-        }
-
-        /// <summary>
-        /// The members list is represented by its hash: the name length does not depend on the list size
-        /// (databases limit identifiers and silently truncate longer names) and different lists
-        /// can not get the same name.
-        /// </summary>
-        private static string AppendMembersToName(string triggerName, IReadOnlyList<string> memberNames)
-        {
-            // FNV-1a, string.GetHashCode is randomized between runs and would break migrations.
-            // Invariant upper case: the current culture would change the name on some machines (tr-TR: i -> İ).
-            var hash = 2166136261u;
-            foreach (var c in string.Join("_", memberNames).ToUpperInvariant())
-            {
-                hash = (hash ^ c) * 16777619u;
-            }
-
-            return $"{triggerName}_OF_{hash:X8}";
         }
     }
 }
