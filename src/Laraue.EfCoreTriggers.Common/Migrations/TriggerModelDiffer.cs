@@ -158,37 +158,43 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
         /// <summary>
         /// Convert all not translated annotations of <see cref="ITrigger"/> type to SQL.
         /// </summary>
+        /// <remarks>
+        /// EF Core caches the model and shares it between contexts, so several threads can diff
+        /// the same model at once (e.g. parallel <c>CreateTables()</c>). The annotations of an entity type
+        /// are a <see cref="SortedDictionary{TKey,TValue}"/> that EF Core enumerates directly, and writing
+        /// to it breaks every enumeration in progress. So the converted annotations are written to a copy,
+        /// which then replaces the original in one assignment; the original is never modified.
+        /// </remarks>
         /// <param name="triggerVisitor"></param>
         /// <param name="model"></param>
         public static void ConvertTriggerAnnotationsToSql(this ITriggerVisitor triggerVisitor, IModel? model)
         {
             foreach (var entityType in model?.GetEntityTypes() ?? [])
             {
-                var annotations = (IDictionary<string, Annotation>?) AnnotationsField.GetValue(entityType);
-
-                if (annotations is null)
+                if (AnnotationsField.GetValue(entityType) is not SortedDictionary<string, Annotation> annotations)
                 {
-                    return;
+                    continue;
                 }
 
-                foreach (var key in annotations.Keys.ToArray())
+                SortedDictionary<string, Annotation>? converted = null;
+
+                foreach (var annotation in annotations.Values.ToArray())
                 {
-                    if (!key.StartsWith(Constants.AnnotationKey))
+                    if (!annotation.Name.StartsWith(Constants.AnnotationKey)
+                        || annotation.Value is not ITrigger trigger)
                     {
                         continue;
                     }
-                    
-                    var annotation = annotations[key];
 
-                    var value = annotation.Value;
+                    converted ??= new SortedDictionary<string, Annotation>(annotations, annotations.Comparer);
 
-                    if (value is not ITrigger trigger)
-                    {
-                        continue;
-                    }
-                    
                     var sql = triggerVisitor.GenerateCreateTriggerSql(trigger);
-                    annotations[key] = new ConventionAnnotation(key, sql, ConfigurationSource.DataAnnotation);
+                    converted[annotation.Name] = new ConventionAnnotation(annotation.Name, sql, ConfigurationSource.DataAnnotation);
+                }
+
+                if (converted is not null)
+                {
+                    AnnotationsField.SetValue(entityType, converted);
                 }
             }
         }
