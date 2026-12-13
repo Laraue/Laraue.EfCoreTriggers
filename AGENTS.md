@@ -2,6 +2,11 @@
 
 Notes for coding agents working on Laraue.EfCoreTriggers.
 
+This is `release/efcore-10`, the EF Core 10 line (packages 10.x, net10.0). The latest major is developed on
+`master`; changes are made there first and backported here by cherry-picking. The `Laraue.Linq2Triggers.*`
+packages (netstandard2.1) are shared by both lines and published from `master`: keep their code and versions
+here identical to `master`, a different build with the same version would be skipped by NuGet.
+
 ## Layout
 
 - `src/Laraue.Linq2Triggers.Core`: trigger model (`Trigger<,>`, `ITrigger`, `UpdateOfTrigger`), `Constants`
@@ -33,7 +38,8 @@ Notes for coding agents working on Laraue.EfCoreTriggers.
   so it fires on a changed value, while other providers fire when the column is in the `SET` list.
 - SQLite creates a separate trigger per action group (name suffix `_0`, `_1`, ...).
 - PostgreSQL creates a function plus a trigger; `INSTEAD OF` triggers can't have a column list.
-- Oracle: tests can't run right now, see below.
+- Oracle: the generated `INSERT ... SELECT :NEW."Col";` has no `FROM DUAL`; it works on the Oracle 23ai
+  used in tests and CI, older Oracle versions may reject it.
 
 ## Tests
 
@@ -93,12 +99,8 @@ Known failures, not caused by your change:
 
 - SQLite on macOS: 9 tests in `SqlLiteNativeMathFunctionsTests` fail (SQLite math extension functions,
   not available on macOS).
-- Oracle: `Laraue.EfCoreTriggers.OracleTests` is not in the solution and does not restore: it targets net10.0
-  and `Oracle.EntityFrameworkCore` 10.x requires EF Core < 11. Expected SQL in its unit tests can only be
-  produced by calling the Oracle visitor from a scratch program (`Helper.GetService<ITriggerVisitor>(model,
-  s => s.AddOracleServices())`) until Oracle supports EF Core 11.
 
-CI (`.github/workflows/publish-nuget.yml`) runs unit and integration tests on every push, without Oracle.
+CI (`.github/workflows/publish-nuget.yml`) runs unit and integration tests on every push, Oracle included.
 
 ## Docs
 
