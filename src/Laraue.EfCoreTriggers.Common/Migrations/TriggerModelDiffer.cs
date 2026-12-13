@@ -1,11 +1,9 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using Laraue.Linq2Triggers.Core;
 using Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using ITrigger = Laraue.Linq2Triggers.Core.TriggerBuilders.Abstractions.ITrigger;
 
@@ -36,12 +34,18 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
 
             var sourceModel = source?.Model;
             var targetModel = target?.Model;
-            
-            _triggerVisitor.ConvertTriggerAnnotationsToSql(sourceModel);
-            _triggerVisitor.ConvertTriggerAnnotationsToSql(targetModel);
 
-            var oldEntityTypeNames = sourceModel.GetEntityTypeNames();
-            var newEntityTypeNames = targetModel.GetEntityTypeNames();
+            // EF Core caches and shares IModel instances between DbContexts. Trigger
+            // annotations in a model hold ITrigger objects, while migration diffing needs
+            // their generated SQL. Build a local snapshot instead of overwriting the
+            // annotations on the shared model: mutating it makes concurrent diffs race
+            // over the same annotations collection ("Collection was modified after the
+            // enumerator was instantiated") and corrupts the cached model for all users.
+            var sourceSql = _triggerVisitor.GetTriggerSqlByModel(sourceModel);
+            var targetSql = _triggerVisitor.GetTriggerSqlByModel(targetModel);
+
+            var oldEntityTypeNames = sourceSql.Keys.Select(x => x.Name).ToArray();
+            var newEntityTypeNames = targetSql.Keys.Select(x => x.Name).ToArray();
 
             var commonEntityTypeNames = oldEntityTypeNames
                 .Intersect(newEntityTypeNames)
@@ -50,38 +54,36 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
             // Drop all triggers for deleted entities.
             foreach (var deletedTypeName in oldEntityTypeNames.Except(commonEntityTypeNames))
             {
-                var deletedEntityType = sourceModel?.FindEntityType(deletedTypeName);
+                var deletedEntityType = sourceSql.Keys.First(x => x.Name == deletedTypeName);
 
-                foreach (var annotation in deletedEntityType?.GetTriggerAnnotations() ?? [])
+                foreach (var annotationName in sourceSql[deletedEntityType].Keys)
                 {
-                    _triggerVisitor.AddDeleteTriggerSqlMigration(deleteTriggerOperations, annotation, deletedEntityType!);
+                    _triggerVisitor.AddDeleteTriggerSqlMigration(deleteTriggerOperations, annotationName, deletedEntityType);
                 }
             }
 
             // Add all triggers to created entities.
             foreach (var newTypeName in newEntityTypeNames.Except(commonEntityTypeNames))
             {
-                foreach (var annotation in targetModel?.FindEntityType(newTypeName)?.GetTriggerAnnotations() ?? [])
+                var newEntityType = targetSql.Keys.First(x => x.Name == newTypeName);
+
+                foreach (var sql in targetSql[newEntityType].Values)
                 {
-                    createTriggerOperations.AddCreateTriggerSqlMigration(annotation);
+                    createTriggerOperations.AddCreateTriggerSqlMigration(sql);
                 }
             }
             
             // For existing entities.
             foreach (var entityTypeName in commonEntityTypeNames)
             {
-                var oldEntityType = sourceModel!.FindEntityType(entityTypeName);
-                var newEntityType = targetModel!.FindEntityType(entityTypeName);
+                var oldEntityType = sourceSql.Keys.First(x => x.Name == entityTypeName);
+                var newEntityType = targetSql.Keys.First(x => x.Name == entityTypeName);
 
-                var oldAnnotationNames = sourceModel.FindEntityType(entityTypeName)
-                    .GetTriggerAnnotations()
-                    .Select(x => x.Name)
-                    .ToArray();
+                var oldAnnotations = sourceSql[oldEntityType];
+                var newAnnotations = targetSql[newEntityType];
 
-                var newAnnotationNames = targetModel.FindEntityType(entityTypeName)
-                    .GetTriggerAnnotations()
-                    .Select(x => x.Name)
-                    .ToArray();
+                var oldAnnotationNames = oldAnnotations.Keys.ToArray();
+                var newAnnotationNames = newAnnotations.Keys.ToArray();
 
                 var commonAnnotationNames = oldAnnotationNames
                     .Intersect(newAnnotationNames)
@@ -90,39 +92,35 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
                 // If trigger was changed, recreate it.
                 foreach (var commonAnnotationName in commonAnnotationNames)
                 {
-                    var oldValue = sourceModel?.FindEntityType(entityTypeName)?.GetAnnotation(commonAnnotationName)!;
-                    var newValue = targetModel?.FindEntityType(entityTypeName)?.GetAnnotation(commonAnnotationName)!;
+                    var oldSql = oldAnnotations[commonAnnotationName];
+                    var newSql = newAnnotations[commonAnnotationName];
                     
-                    if (oldValue.Value?.ToString() == newValue.Value?.ToString())
+                    if (oldSql == newSql)
                     {
                         continue;
                     }
                     
                     _triggerVisitor.AddDeleteTriggerSqlMigration(
                         deleteTriggerOperations,
-                        oldValue,
+                        commonAnnotationName,
                         newEntityType);
                     
-                    createTriggerOperations.AddCreateTriggerSqlMigration(newValue);
+                    createTriggerOperations.AddCreateTriggerSqlMigration(newSql);
                 }
 
                 // If trigger was removed, delete it.
                 foreach (var oldTriggerName in oldAnnotationNames.Except(commonAnnotationNames))
                 {
-                    var oldTriggerAnnotation = oldEntityType.GetAnnotation(oldTriggerName);
-
                     _triggerVisitor.AddDeleteTriggerSqlMigration(
                         deleteTriggerOperations,
-                        oldTriggerAnnotation,
+                        oldTriggerName,
                         newEntityType);
                 }
 
                 // If trigger was added, create it.
                 foreach (var newTriggerName in newAnnotationNames.Except(commonAnnotationNames))
                 {
-                    var newTriggerAnnotation = newEntityType.GetAnnotation(newTriggerName);
-
-                    createTriggerOperations.AddCreateTriggerSqlMigration(newTriggerAnnotation);
+                    createTriggerOperations.AddCreateTriggerSqlMigration(newAnnotations[newTriggerName]);
                 }
             }
 
@@ -142,55 +140,54 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
     }
 
     /// <summary>
-    /// Extensions to create migrations for EF Core triggers.
+    /// Helpers for turning trigger model annotations into migration SQL without mutating
+    /// the shared, cached EF Core model.
     /// </summary>
     public static class MigrationsExtensions
     {
-#if NET6_0_OR_GREATER
-        private static readonly FieldInfo AnnotationsField = typeof(AnnotatableBase)
-            .GetField("_annotations", BindingFlags.Instance | BindingFlags.NonPublic)!;
-#else
-        private static readonly FieldInfo AnnotationsField = typeof(Annotatable) // reflection
-            .GetField("_annotations", BindingFlags.Instance | BindingFlags.NonPublic)!;
-#endif
-        
-        
         /// <summary>
-        /// Convert all not translated annotations of <see cref="ITrigger"/> type to SQL.
+        /// Build a local snapshot of the SQL generated for every trigger annotation in
+        /// <paramref name="model"/>. The model itself is never modified, which keeps EF
+        /// Core's cached model immutable and makes concurrent migration diffing safe.
         /// </summary>
         /// <param name="triggerVisitor"></param>
         /// <param name="model"></param>
-        public static void ConvertTriggerAnnotationsToSql(this ITriggerVisitor triggerVisitor, IModel? model)
+        /// <returns>
+        /// A mapping from each entity type to its trigger annotation names and the SQL
+        /// generated for the corresponding <see cref="ITrigger"/>.
+        /// </returns>
+        public static IReadOnlyDictionary<IEntityType, IReadOnlyDictionary<string, string>>
+            GetTriggerSqlByModel(this ITriggerVisitor triggerVisitor, IModel? model)
         {
+            var result = new Dictionary<IEntityType, IReadOnlyDictionary<string, string>>();
+
             foreach (var entityType in model?.GetEntityTypes() ?? [])
             {
-                var annotations = (IDictionary<string, Annotation>?) AnnotationsField.GetValue(entityType);
+                Dictionary<string, string>? entityTriggers = null;
 
-                if (annotations is null)
+                foreach (var annotation in entityType.GetAnnotations())
                 {
-                    return;
+                    if (!annotation.Name.StartsWith(Constants.AnnotationKey))
+                    {
+                        continue;
+                    }
+
+                    if (annotation.Value is not ITrigger trigger)
+                    {
+                        continue;
+                    }
+
+                    entityTriggers ??= new Dictionary<string, string>();
+                    entityTriggers[annotation.Name] = triggerVisitor.GenerateCreateTriggerSql(trigger);
                 }
 
-                foreach (var key in annotations.Keys.ToArray())
+                if (entityTriggers is not null)
                 {
-                    if (!key.StartsWith(Constants.AnnotationKey))
-                    {
-                        continue;
-                    }
-                    
-                    var annotation = annotations[key];
-
-                    var value = annotation.Value;
-
-                    if (value is not ITrigger trigger)
-                    {
-                        continue;
-                    }
-                    
-                    var sql = triggerVisitor.GenerateCreateTriggerSql(trigger);
-                    annotations[key] = new ConventionAnnotation(key, sql, ConfigurationSource.DataAnnotation);
+                    result[entityType] = entityTriggers;
                 }
             }
+
+            return result;
         }
         
         /// <summary>
@@ -223,15 +220,9 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
         /// Adds sql operations necessary to create triggers.
         /// </summary>
         /// <param name="list"></param>
-        /// <param name="annotation"></param>
-        /// <returns></returns>
-        public static void AddCreateTriggerSqlMigration(this IList<SqlOperation> list, IAnnotation annotation)
+        /// <param name="createSql"></param>
+        public static void AddCreateTriggerSqlMigration(this IList<SqlOperation> list, string createSql)
         {
-            if (annotation.Value is not string createSql)
-            {
-                return;
-            }
-
             list.Add(new SqlOperation
             {
                 Sql = createSql,
@@ -243,18 +234,18 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
         /// </summary>
         /// <param name="triggerVisitor"></param>
         /// <param name="list"></param>
-        /// <param name="annotation"></param>
+        /// <param name="annotationName"></param>
         /// <param name="entityType"></param>
         /// <returns></returns>
         public static void AddDeleteTriggerSqlMigration(
             this ITriggerVisitor triggerVisitor,
             IList<SqlOperation> list,
-            IAnnotation annotation,
+            string annotationName,
             IEntityType entityType)
         {
             list.Add(new SqlOperation
             {
-                Sql = triggerVisitor.GenerateDeleteTriggerSql(annotation.Name, new EfCoreTriggerEntityType(entityType)),
+                Sql = triggerVisitor.GenerateDeleteTriggerSql(annotationName, new EfCoreTriggerEntityType(entityType)),
             });
         }
     }
