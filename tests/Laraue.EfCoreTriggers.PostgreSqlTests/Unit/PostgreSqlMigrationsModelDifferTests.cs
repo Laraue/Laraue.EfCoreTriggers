@@ -1,5 +1,8 @@
 using System;
+using System.Linq;
 using System.Linq.Expressions;
+using System.Threading;
+using System.Threading.Tasks;
 using Laraue.EfCoreTriggers.Common.Extensions;
 using Laraue.EfCoreTriggers.Tests;
 using Laraue.EfCoreTriggers.Tests.Infrastructure;
@@ -8,6 +11,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 
 namespace Laraue.EfCoreTriggers.PostgreSqlTests.Unit
@@ -79,6 +83,45 @@ namespace Laraue.EfCoreTriggers.PostgreSqlTests.Unit
             var differ = second.GetService<IMigrationsModelDiffer>();
 
             Assert.True(differ.HasDifferences(first.GetRelationalModel(), second.GetRelationalModel()));
+        }
+
+        [Fact]
+        public void GetDifferences_DoesNotThrow_WhenTheSameModelIsDiffedConcurrently()
+        {
+            // EF Core caches one model per context type, so parallel CreateTables() calls diff the same model.
+            // The first diff converts the trigger annotations to SQL, all threads race on that conversion.
+            const int triggersCount = 20;
+            const int threadsCount = 8;
+
+            for (var round = 0; round < 20; round++)
+            {
+                var context = CreateContext(entity =>
+                {
+                    for (var i = 0; i < triggersCount; i++)
+                    {
+                        var name = $"trigger_{i}";
+                        entity.AfterInsert(trigger => trigger
+                            .SetTriggerName(name)
+                            .Action(action => action
+                                .Insert(inserted => new DestinationEntity { StringField = "12" })));
+                    }
+                });
+                var model = context.GetRelationalModel();
+                var differ = context.GetService<IMigrationsModelDiffer>();
+
+                using var barrier = new Barrier(threadsCount);
+                var diffs = Enumerable.Range(0, threadsCount)
+                    .Select(_ => Task.Factory.StartNew(() =>
+                    {
+                        barrier.SignalAndWait();
+                        return differ.GetDifferences(null, model);
+                    }, TaskCreationOptions.LongRunning))
+                    .ToArray();
+
+                Task.WaitAll(diffs);
+
+                Assert.All(diffs, diff => Assert.Equal(triggersCount, diff.Result.OfType<SqlOperation>().Count()));
+            }
         }
 
         private static void AddUpdateOfTrigger(
