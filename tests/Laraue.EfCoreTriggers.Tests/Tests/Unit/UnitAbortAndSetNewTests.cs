@@ -121,13 +121,22 @@ namespace Laraue.EfCoreTriggers.Tests.Tests.Unit
         [Fact]
         public void SetNew_ShouldThrow_WhenExpressionIsNotObjectInitializer()
         {
-            var trigger = new Trigger<SourceEntity, NewTableRef<SourceEntity>>(TriggerEvent.Insert, TriggerTime.Before);
+            string Generate() => GenerateSql(entity => entity
+                .BeforeInsert(trigger => trigger
+                    .Action(action => action
+                        .SetNew(tableRefs => tableRefs.New))));
 
-            var exception = Assert.Throws<ArgumentException>(() => trigger
-                .Action(action => action.SetNew(tableRefs => tableRefs.New)));
+            // Providers without SetNew support throw before the expression is checked.
+            if (ExpectedSetNewOnInsertSql is null)
+            {
+                Assert.Throws<NotSupportedException>(Generate);
+                return;
+            }
+
+            var exception = Assert.Throws<ArgumentException>(Generate);
 
             Assert.Equal(
-                "Expression should be an object initializer, e.g. refs => new Entity { Value = 1 }. (Parameter 'setExpression')",
+                "Expression should be an object initializer, e.g. refs => new Entity { Value = 1 }.",
                 exception.Message);
         }
 

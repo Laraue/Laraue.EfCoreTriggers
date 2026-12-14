@@ -1,4 +1,6 @@
+using System;
 using System.Linq;
+using System.Linq.Expressions;
 using Laraue.Linq2Triggers.Core.SqlGeneration;
 using Laraue.Linq2Triggers.Core.TriggerBuilders;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.Actions;
@@ -28,6 +30,12 @@ namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
         /// <inheritdoc />
         public SqlBuilder Visit(TriggerSetNewAction triggerAction, VisitedMembers visitedMembers)
         {
+            if (triggerAction.SetExpression.Body is not MemberInitExpression)
+            {
+                throw new ArgumentException(
+                    "Expression should be an object initializer, e.g. refs => new Entity { Value = 1 }.");
+            }
+
             var entityType = triggerAction.SetExpression.Body.Type;
 
             var assignmentsSql = _memberInfoVisitorFactory

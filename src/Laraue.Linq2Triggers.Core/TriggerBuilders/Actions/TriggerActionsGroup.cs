@@ -271,17 +271,9 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
         /// e.g (tableRefs) => new Entity { Version = tableRefs.Old.Version + 1 }
         /// </param>
         /// <returns></returns>
-        /// <exception cref="ArgumentException">Expression is not an object initializer.</exception>
         public TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> SetNew(
             Expression<Func<TTriggerEntityRefs, TTriggerEntity>> setExpression)
         {
-            if (setExpression.Body is not MemberInitExpression)
-            {
-                throw new ArgumentException(
-                    "Expression should be an object initializer, e.g. refs => new Entity { Value = 1 }.",
-                    nameof(setExpression));
-            }
-
             AddAction(new TriggerSetNewAction(setExpression));
 
             return this;
