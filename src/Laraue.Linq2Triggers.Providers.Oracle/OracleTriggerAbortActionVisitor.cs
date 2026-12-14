@@ -1,3 +1,4 @@
+using Laraue.Linq2Triggers.Core.SqlGeneration;
 using Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors;
 
 namespace Laraue.Linq2Triggers.Providers.Oracle;
@@ -5,9 +6,14 @@ namespace Laraue.Linq2Triggers.Providers.Oracle;
 /// <inheritdoc />
 public sealed class OracleTriggerAbortActionVisitor : TriggerAbortActionVisitor
 {
-    /// <inheritdoc />
-    protected override string GetAbortSql(string message)
+    public OracleTriggerAbortActionVisitor(ISqlGenerator sqlGenerator)
+        : base(sqlGenerator)
     {
-        return $"RAISE_APPLICATION_ERROR(-20000, {QuoteLiteral(message)});";
+    }
+
+    /// <inheritdoc />
+    protected override string GetAbortSql(string message, string messageSql)
+    {
+        return $"RAISE_APPLICATION_ERROR(-20000, {messageSql});";
     }
 }

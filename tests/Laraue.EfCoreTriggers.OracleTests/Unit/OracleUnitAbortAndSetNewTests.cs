@@ -19,7 +19,7 @@ namespace Laraue.EfCoreTriggers.OracleTests.Unit
             + "BEGIN\r\n"
             + "  \r\n"
             + "  IF :NEW.\"IntValue\" < :OLD.\"IntValue\" THEN \r\n"
-            + "    RAISE_APPLICATION_ERROR(-20000, 'Value can''t decrease');\r\n"
+            + "    RAISE_APPLICATION_ERROR(-20000, N'Value can''t decrease');\r\n"
             + "  END IF;\r\n"
             + "END;";
 

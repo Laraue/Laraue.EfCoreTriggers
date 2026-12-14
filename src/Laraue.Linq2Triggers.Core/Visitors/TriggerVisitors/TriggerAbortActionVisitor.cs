@@ -8,23 +8,29 @@ namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
     /// </summary>
     public abstract class TriggerAbortActionVisitor : ITriggerActionVisitor<TriggerAbortAction>
     {
+        private readonly ISqlGenerator _sqlGenerator;
+
+        /// <summary>
+        /// Initializes a new instance of <see cref="TriggerAbortActionVisitor"/>.
+        /// </summary>
+        protected TriggerAbortActionVisitor(ISqlGenerator sqlGenerator)
+        {
+            _sqlGenerator = sqlGenerator;
+        }
+
         /// <inheritdoc />
         public SqlBuilder Visit(TriggerAbortAction triggerAction, VisitedMembers visitedMembers)
         {
-            return new SqlBuilder().Append(GetAbortSql(triggerAction.Message));
+            var message = triggerAction.Message;
+
+            return new SqlBuilder().Append(GetAbortSql(message, _sqlGenerator.GetSql(message)));
         }
 
         /// <summary>
         /// Returns the statement that raises an error with the passed message.
         /// </summary>
-        protected abstract string GetAbortSql(string message);
-
-        /// <summary>
-        /// Wraps the value in single quotes, doubling the quotes inside it.
-        /// </summary>
-        protected static string QuoteLiteral(string value)
-        {
-            return $"'{value.Replace("'", "''")}'";
-        }
+        /// <param name="message">The message as it was passed.</param>
+        /// <param name="messageSql">The message as an escaped string literal.</param>
+        protected abstract string GetAbortSql(string message, string messageSql);
     }
 }

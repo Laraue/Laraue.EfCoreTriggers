@@ -1,3 +1,4 @@
+using Laraue.Linq2Triggers.Core.SqlGeneration;
 using Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors;
 
 namespace Laraue.Linq2Triggers.Providers.Sqlite;
@@ -5,9 +6,14 @@ namespace Laraue.Linq2Triggers.Providers.Sqlite;
 /// <inheritdoc />
 public sealed class SqliteTriggerAbortActionVisitor : TriggerAbortActionVisitor
 {
-    /// <inheritdoc />
-    protected override string GetAbortSql(string message)
+    public SqliteTriggerAbortActionVisitor(ISqlGenerator sqlGenerator)
+        : base(sqlGenerator)
     {
-        return $"SELECT RAISE(ABORT, {QuoteLiteral(message)});";
+    }
+
+    /// <inheritdoc />
+    protected override string GetAbortSql(string message, string messageSql)
+    {
+        return $"SELECT RAISE(ABORT, {messageSql});";
     }
 }

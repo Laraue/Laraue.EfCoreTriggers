@@ -1,3 +1,4 @@
+using Laraue.Linq2Triggers.Core.SqlGeneration;
 using Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors;
 
 namespace Laraue.Linq2Triggers.Providers.SqlServer;
@@ -5,9 +6,14 @@ namespace Laraue.Linq2Triggers.Providers.SqlServer;
 /// <inheritdoc />
 public sealed class SqlServerTriggerAbortActionVisitor : TriggerAbortActionVisitor
 {
-    /// <inheritdoc />
-    protected override string GetAbortSql(string message)
+    public SqlServerTriggerAbortActionVisitor(ISqlGenerator sqlGenerator)
+        : base(sqlGenerator)
     {
-        return $"THROW 50000, N{QuoteLiteral(message)}, 1;";
+    }
+
+    /// <inheritdoc />
+    protected override string GetAbortSql(string message, string messageSql)
+    {
+        return $"THROW 50000, N{messageSql}, 1;";
     }
 }

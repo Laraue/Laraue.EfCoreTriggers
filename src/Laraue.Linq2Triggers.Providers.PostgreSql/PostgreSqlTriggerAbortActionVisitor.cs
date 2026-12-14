@@ -1,3 +1,4 @@
+using Laraue.Linq2Triggers.Core.SqlGeneration;
 using Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors;
 
 namespace Laraue.Linq2Triggers.Providers.PostgreSql;
@@ -5,9 +6,14 @@ namespace Laraue.Linq2Triggers.Providers.PostgreSql;
 /// <inheritdoc />
 public sealed class PostgreSqlTriggerAbortActionVisitor : TriggerAbortActionVisitor
 {
-    /// <inheritdoc />
-    protected override string GetAbortSql(string message)
+    public PostgreSqlTriggerAbortActionVisitor(ISqlGenerator sqlGenerator)
+        : base(sqlGenerator)
     {
-        return $"RAISE EXCEPTION '%', {QuoteLiteral(message)};";
+    }
+
+    /// <inheritdoc />
+    protected override string GetAbortSql(string message, string messageSql)
+    {
+        return $"RAISE EXCEPTION '%', {messageSql};";
     }
 }
