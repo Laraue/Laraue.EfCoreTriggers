@@ -40,6 +40,8 @@ public static class ServiceCollectionExtensions
             .AddScoped<IInsertExpressionVisitor, MySqlInsertExpressionVisitor>()
             .AddScoped<ISqlGenerator, MySqlSqlGenerator>()
             .AddTriggerActionVisitor<TriggerActionsGroup, MySqlTriggerActionsGroupVisitor>()
+            .AddTriggerActionVisitor<TriggerAbortAction, MySqlTriggerAbortActionVisitor>()
+            .AddTriggerActionVisitor<TriggerSetNewAction, MySqlTriggerSetNewActionVisitor>()
             .AddMethodCallConverter<ConcatStringViaConcatFuncVisitor>()
             .AddMethodCallConverter<StringToUpperViaUpperFuncVisitor>()
             .AddMethodCallConverter<StringToLowerViaLowerFuncVisitor>()

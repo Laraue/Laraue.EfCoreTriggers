@@ -96,7 +96,7 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
     /// <inheritdoc />
     /// <typeparam name="TTriggerEntity">Type of the triggered entity.</typeparam>
     /// <typeparam name="TTriggerEntityRefs">Type of table references available in the current trigger.</typeparam>
-    public sealed class TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> : TriggerActionsGroup
+    public class TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> : TriggerActionsGroup
         where TTriggerEntity : class
         where TTriggerEntityRefs : ITableRef<TTriggerEntity>
     {
@@ -245,6 +245,23 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
             return this;
         }
     
+        /// <summary>
+        /// Aborts the statement that fired the trigger with the passed error message.
+        /// </summary>
+        /// <param name="message">Error message returned to the client.</param>
+        /// <returns></returns>
+        public TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> Abort(string message)
+        {
+            if (message is null)
+            {
+                throw new ArgumentNullException(nameof(message));
+            }
+
+            AddAction(new TriggerAbortAction(message));
+
+            return this;
+        }
+
         /// <summary>
         /// Executes the raw sql query.
         /// </summary>
