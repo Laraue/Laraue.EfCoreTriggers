@@ -14,35 +14,82 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
     public abstract class TriggerActionsGroup : ITriggerAction
     {
         /// <summary>
-        /// The list if all conditions in the actions group.
+        /// The list of all conditions in the actions group.
         /// </summary>
-        public IEnumerable<ITriggerAction> ActionConditions => _actionConditions;
+        public IEnumerable<ITriggerAction> ActionConditions => _blocks.SelectMany(x => x.Conditions);
     
         /// <summary>
-        /// The list if all actions in the actions group.
+        /// The list of all actions in the actions group.
         /// </summary>
-        public IEnumerable<ITriggerAction> ActionExpressions => _actionExpressions;
+        public IEnumerable<ITriggerAction> ActionExpressions => _blocks.SelectMany(x => x.Actions);
 
-        private readonly List<TriggerCondition> _actionConditions = new();
-        
-        private readonly List<ITriggerAction> _actionExpressions = new();
-    
         /// <summary>
-        /// Adds new condition to the actions groups.
+        /// A condition guards the actions added after it, until the next condition that follows an action.
         /// </summary>
-        /// <param name="triggerAction"></param>
-        protected void AddAction(ITriggerAction triggerAction)
+        private readonly List<Block> _blocks = new() { new Block() };
+
+        private sealed class Block
         {
-            _actionExpressions.Add(triggerAction);
+            public List<TriggerCondition> Conditions { get; } = new();
+
+            public List<ITriggerAction> Actions { get; } = new();
         }
     
         /// <summary>
         /// Adds new action to the actions groups.
         /// </summary>
         /// <param name="triggerAction"></param>
+        protected void AddAction(ITriggerAction triggerAction)
+        {
+            _blocks[^1].Actions.Add(triggerAction);
+        }
+    
+        /// <summary>
+        /// Adds new condition to the actions groups. A condition added after an action
+        /// starts a new block and guards only the actions added after it.
+        /// </summary>
+        /// <param name="triggerAction"></param>
         protected void AddCondition(TriggerCondition triggerAction)
         {
-            _actionConditions.Add(triggerAction);
+            if (_blocks[^1].Actions.Count > 0)
+            {
+                _blocks.Add(new Block());
+            }
+
+            _blocks[^1].Conditions.Add(triggerAction);
+        }
+
+        /// <summary>
+        /// Creates an empty group of the same kind.
+        /// </summary>
+        protected abstract TriggerActionsGroup CreateEmpty();
+
+        /// <summary>
+        /// Splits the group into groups where each one has own conditions and actions.
+        /// </summary>
+        internal IReadOnlyList<TriggerActionsGroup> SplitByConditions()
+        {
+            if (_blocks.Count == 1)
+            {
+                return new[] { this };
+            }
+
+            return _blocks.Select(block =>
+            {
+                var group = CreateEmpty();
+
+                foreach (var condition in block.Conditions)
+                {
+                    group.AddCondition(condition);
+                }
+
+                foreach (var action in block.Actions)
+                {
+                    group.AddAction(action);
+                }
+
+                return group;
+            }).ToArray();
         }
     }
 
@@ -53,9 +100,17 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
         where TTriggerEntity : class
         where TTriggerEntityRefs : ITableRef<TTriggerEntity>
     {
+        /// <inheritdoc />
+        protected override TriggerActionsGroup CreateEmpty()
+        {
+            return new TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs>();
+        }
+
         /// <summary>
         /// Adds the new condition to the action.
-        /// The action will be fired only if all conditions passed.
+        /// The action will be fired only if all conditions passed. A condition called after an action
+        /// guards only the actions called after it, e.g. <c>Condition(a).Insert(x).Condition(b).Insert(y)</c>
+        /// inserts x when a is true and y when b is true.
         /// </summary>
         /// <param name="conditionalExpression">
         /// Predicate, e.g (tableRefs) => tableRefs.Old.Value == 0

@@ -57,6 +57,18 @@ modelBuilder.Entity<Transaction>()
                 (tableRefs, oldUserBalance) => new UserBalance { Balance = oldUserBalance.Balance + tableRefs.Old.Value }))); // Update all matched values
 ```
 
+Conditions placed before the first action are combined by AND. A condition placed after an action guards only the actions that follow it:
+
+```cs
+modelBuilder.Entity<Transaction>()
+    .AfterInsert(trigger => trigger
+        .Action(action => action
+            .Condition(tableRefs => tableRefs.New.Value > 100)
+            .Insert(tableRefs => new Audit { Kind = "big" }) // Only when Value > 100
+            .Condition(tableRefs => tableRefs.New.Value < 5)
+            .Insert(tableRefs => new Audit { Kind = "small" }))); // Only when Value < 5
+```
+
 After delete Transaction entity, execute raw SQL. Pass deleted entity fields as arguments. 
 
 ```cs
