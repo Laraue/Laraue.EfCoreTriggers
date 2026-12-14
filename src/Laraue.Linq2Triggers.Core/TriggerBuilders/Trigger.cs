@@ -63,7 +63,10 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
 
             triggerAction(action);
         
-            Actions.Add(action);
+            foreach (var group in action.SplitByConditions())
+            {
+                Actions.Add(group);
+            }
 
             return this;
         }
