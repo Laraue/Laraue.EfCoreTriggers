@@ -30,6 +30,6 @@ public sealed class OracleSqlGenerator : SqlGenerator
     /// <inheritdoc />
     public override string GetSql(string source)
     {
-        return $"N{Quote}{source}{Quote}";
+        return $"N{Quote}{EscapeString(source)}{Quote}";
     }
 }

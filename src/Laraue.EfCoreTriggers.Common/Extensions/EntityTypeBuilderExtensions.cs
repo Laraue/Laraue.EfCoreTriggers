@@ -49,13 +49,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         /// <returns></returns>
         public static EntityTypeBuilder<T> BeforeUpdate<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            Action<Trigger<T, OldAndNewTableRefs<T>>> configuration)
+            Action<BeforeTrigger<T, OldAndNewTableRefs<T>>> configuration)
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Update,
-                TriggerTime.Before,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new BeforeTrigger<T, OldAndNewTableRefs<T>>(TriggerEvent.Update), configuration);
         }
 
         /// <summary>
@@ -71,10 +68,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         public static EntityTypeBuilder<T> BeforeUpdateOf<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
             Expression<Func<T, object?>> members,
-            Action<Trigger<T, OldAndNewTableRefs<T>>> configuration)
+            Action<BeforeTrigger<T, OldAndNewTableRefs<T>>> configuration)
             where T : class
         {
-            return entityTypeBuilder.AddUpdateOfTrigger(TriggerTime.Before, members, configuration);
+            return entityTypeBuilder.AddUpdateOfTrigger(new BeforeTrigger<T, OldAndNewTableRefs<T>>(TriggerEvent.Update), members, configuration);
         }
 
         /// <summary>
@@ -92,10 +89,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         public static EntityTypeBuilder<T> AfterUpdateOf<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
             Expression<Func<T, object?>> members,
-            Action<Trigger<T, OldAndNewTableRefs<T>>> configuration)
+            Action<AfterTrigger<T, OldAndNewTableRefs<T>>> configuration)
             where T : class
         {
-            return entityTypeBuilder.AddUpdateOfTrigger(TriggerTime.After, members, configuration);
+            return entityTypeBuilder.AddUpdateOfTrigger(new AfterTrigger<T, OldAndNewTableRefs<T>>(TriggerEvent.Update), members, configuration);
         }
 
         /// <summary>
@@ -107,13 +104,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         /// <returns></returns>
         public static EntityTypeBuilder<T> AfterUpdate<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            Action<Trigger<T, OldAndNewTableRefs<T>>> configuration) 
+            Action<AfterTrigger<T, OldAndNewTableRefs<T>>> configuration) 
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Update,
-                TriggerTime.After,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new AfterTrigger<T, OldAndNewTableRefs<T>>(TriggerEvent.Update), configuration);
         }
         
         /// <summary>
@@ -125,13 +119,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         /// <returns></returns>
         public static EntityTypeBuilder<T> InsteadOfUpdate<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            Action<Trigger<T, OldAndNewTableRefs<T>>> configuration) 
+            Action<InsteadOfTrigger<T, OldAndNewTableRefs<T>>> configuration) 
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Update,
-                TriggerTime.InsteadOf,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new InsteadOfTrigger<T, OldAndNewTableRefs<T>>(TriggerEvent.Update), configuration);
         }
         
         /// <summary>
@@ -146,10 +137,7 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
             Action<Trigger<T, OldTableRef<T>>> configuration) 
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Delete,
-                TriggerTime.Before,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new Trigger<T, OldTableRef<T>>(TriggerEvent.Delete, TriggerTime.Before), configuration);
         }
         
         /// <summary>
@@ -161,13 +149,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         /// <returns></returns>
         public static EntityTypeBuilder<T> AfterDelete<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            Action<Trigger<T, OldTableRef<T>>> configuration) 
+            Action<AfterTrigger<T, OldTableRef<T>>> configuration) 
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Delete,
-                TriggerTime.After,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new AfterTrigger<T, OldTableRef<T>>(TriggerEvent.Delete), configuration);
         }
 
         /// <summary>
@@ -179,13 +164,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         /// <returns></returns>
         public static EntityTypeBuilder<T> InsteadOfDelete<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            Action<Trigger<T, OldTableRef<T>>> configuration) 
+            Action<InsteadOfTrigger<T, OldTableRef<T>>> configuration) 
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Delete,
-                TriggerTime.InsteadOf,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new InsteadOfTrigger<T, OldTableRef<T>>(TriggerEvent.Delete), configuration);
         }
 
         /// <summary>
@@ -197,13 +179,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         /// <returns></returns>
         public static EntityTypeBuilder<T> BeforeInsert<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            Action<Trigger<T, NewTableRef<T>>> configuration)
+            Action<BeforeTrigger<T, NewTableRef<T>>> configuration)
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Insert,
-                TriggerTime.Before,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new BeforeTrigger<T, NewTableRef<T>>(TriggerEvent.Insert), configuration);
         }
 
         /// <summary>
@@ -215,13 +194,10 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         /// <returns></returns>
         public static EntityTypeBuilder<T> AfterInsert<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            Action<Trigger<T, NewTableRef<T>>> configuration)
+            Action<AfterTrigger<T, NewTableRef<T>>> configuration)
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Insert,
-                TriggerTime.After,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new AfterTrigger<T, NewTableRef<T>>(TriggerEvent.Insert), configuration);
         }
 
         /// <summary>
@@ -233,36 +209,31 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
         /// <returns></returns>
         public static EntityTypeBuilder<T> InsteadOfInsert<T>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            Action<Trigger<T, NewTableRef<T>>> configuration) 
+            Action<InsteadOfTrigger<T, NewTableRef<T>>> configuration) 
             where T : class
         {
-            return entityTypeBuilder.AddTrigger(
-                TriggerEvent.Insert,
-                TriggerTime.InsteadOf,
-                configuration);
+            return entityTypeBuilder.ConfigureAndAddTrigger(new InsteadOfTrigger<T, NewTableRef<T>>(TriggerEvent.Insert), configuration);
         }
 
-        private static EntityTypeBuilder<T> AddTrigger<T, TRefs>(
+        private static EntityTypeBuilder<T> ConfigureAndAddTrigger<T, TTrigger>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            TriggerEvent triggerEvent,
-            TriggerTime triggerTime,
-            Action<Trigger<T, TRefs>> configureTrigger)
+            TTrigger trigger,
+            Action<TTrigger> configureTrigger)
             where T : class
-            where TRefs : ITableRef<T>
+            where TTrigger : ITrigger
         {
-            var trigger = new Trigger<T, TRefs>(triggerEvent, triggerTime);
-            
             configureTrigger.Invoke(trigger);
-            
+
             return entityTypeBuilder.AddTrigger(trigger);
         }
-        
-        private static EntityTypeBuilder<T> AddUpdateOfTrigger<T>(
+
+        private static EntityTypeBuilder<T> AddUpdateOfTrigger<T, TTrigger>(
             this EntityTypeBuilder<T> entityTypeBuilder,
-            TriggerTime triggerTime,
+            TTrigger trigger,
             Expression<Func<T, object?>> members,
-            Action<Trigger<T, OldAndNewTableRefs<T>>> configureTrigger)
+            Action<TTrigger> configureTrigger)
             where T : class
+            where TTrigger : Trigger<T, OldAndNewTableRefs<T>>
         {
             var memberNames = GetMemberNames(members);
 
@@ -276,7 +247,6 @@ namespace Laraue.EfCoreTriggers.Common.Extensions
                 }
             }
 
-            var trigger = new Trigger<T, OldAndNewTableRefs<T>>(TriggerEvent.Update, triggerTime);
             var defaultName = trigger.Name;
 
             configureTrigger.Invoke(trigger);

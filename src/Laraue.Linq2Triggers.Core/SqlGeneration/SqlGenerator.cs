@@ -159,7 +159,15 @@ namespace Laraue.Linq2Triggers.Core.SqlGeneration
         /// <inheritdoc />
         public virtual string GetSql(string source)
         {
-            return $"{Quote}{source}{Quote}";
+            return $"{Quote}{EscapeString(source)}{Quote}";
+        }
+
+        /// <summary>
+        /// Escapes the characters that would end or break a string literal, doubles the quotes by default.
+        /// </summary>
+        protected virtual string EscapeString(string source)
+        {
+            return source.Replace(Quote.ToString(), $"{Quote}{Quote}");
         }
 
         /// <inheritdoc />

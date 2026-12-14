@@ -7,7 +7,7 @@ using Laraue.Linq2Triggers.Core.TriggerBuilders.TableRefs;
 namespace Laraue.Linq2Triggers.Core.TriggerBuilders
 {
     /// <inheritdoc />
-    public sealed class Trigger<TTriggerEntity, TTriggerEntityRefs> : ITrigger
+    public class Trigger<TTriggerEntity, TTriggerEntityRefs> : ITrigger
         where TTriggerEntity : class
         where TTriggerEntityRefs : ITableRef<TTriggerEntity>
     {
@@ -62,13 +62,23 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
             var action = new TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs>();
 
             triggerAction(action);
-        
-            foreach (var group in action.SplitByConditions())
-            {
-                Actions.Add(group);
-            }
+
+            AddActionsGroup(action);
 
             return this;
+        }
+
+        /// <summary>
+        /// Adds the configured group to the trigger. A group with several conditions is split
+        /// into the groups where each condition guards only the actions after it.
+        /// </summary>
+        /// <param name="group"></param>
+        protected void AddActionsGroup(TriggerActionsGroup group)
+        {
+            foreach (var splitGroup in group.SplitByConditions())
+            {
+                Actions.Add(splitGroup);
+            }
         }
 
         private string GetFullTriggerName(string triggerName)

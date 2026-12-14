@@ -42,6 +42,8 @@ public static class ServiceCollectionExtensions
             .AddScoped<ISqlGenerator, SqlServerSqlGenerator>()
             .AddScoped<ITriggerVisitor, SqlServerTriggerVisitor>()
             .AddTriggerActionVisitor<TriggerActionsGroup, SqlServerTriggerActionsGroupVisitor>()
+            .AddTriggerActionVisitor<TriggerAbortAction, SqlServerTriggerAbortActionVisitor>()
+            .AddTriggerActionVisitor<TriggerSetNewAction, SqlServerTriggerSetNewActionVisitor>()
             .AddMethodCallConverter<ConcatStringViaPlusVisitor>()
             .AddMethodCallConverter<StringToUpperViaUpperFuncVisitor>()
             .AddMethodCallConverter<StringToLowerViaLowerFuncVisitor>()
