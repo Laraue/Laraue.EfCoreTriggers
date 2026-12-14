@@ -14,55 +14,177 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
     public abstract class TriggerActionsGroup : ITriggerAction
     {
         /// <summary>
-        /// The list if all conditions in the actions group.
+        /// The list of all conditions in the actions group.
         /// </summary>
-        public IEnumerable<ITriggerAction> ActionConditions => _actionConditions;
+        public IEnumerable<ITriggerAction> ActionConditions => _blocks.SelectMany(x => x.Conditions);
     
         /// <summary>
-        /// The list if all actions in the actions group.
+        /// The list of all actions in the actions group.
         /// </summary>
-        public IEnumerable<ITriggerAction> ActionExpressions => _actionExpressions;
+        public IEnumerable<ITriggerAction> ActionExpressions => _blocks.SelectMany(x => x.Actions);
 
-        private readonly List<TriggerCondition> _actionConditions = new();
-        
-        private readonly List<ITriggerAction> _actionExpressions = new();
-    
         /// <summary>
-        /// Adds new condition to the actions groups.
+        /// The list of actions performed when the conditions of their block are not passed.
         /// </summary>
-        /// <param name="triggerAction"></param>
-        protected void AddAction(ITriggerAction triggerAction)
+        public IEnumerable<ITriggerAction> ElseActionExpressions => _blocks.SelectMany(x => x.ElseActions);
+
+        /// <summary>
+        /// A condition guards the actions added after it, until the next condition that follows an action.
+        /// </summary>
+        private readonly List<Block> _blocks;
+
+        private sealed class Block
         {
-            _actionExpressions.Add(triggerAction);
+            public List<TriggerCondition> Conditions { get; } = new();
+
+            public List<ITriggerAction> Actions { get; } = new();
+
+            public List<ITriggerAction> ElseActions { get; } = new();
+
+            public bool IsElse { get; set; }
+        }
+
+        /// <summary>
+        /// Initializes a new empty group.
+        /// </summary>
+        protected TriggerActionsGroup()
+        {
+            _blocks = new List<Block> { new() };
+        }
+
+        /// <summary>
+        /// Initializes a group that works with the same conditions and actions as the passed one.
+        /// It is a new view of the same group, e.g. the type returned after a condition.
+        /// </summary>
+        /// <param name="source">The group to share the content with.</param>
+        protected TriggerActionsGroup(TriggerActionsGroup source)
+        {
+            _blocks = source._blocks;
         }
     
         /// <summary>
         /// Adds new action to the actions groups.
         /// </summary>
         /// <param name="triggerAction"></param>
+        protected void AddAction(ITriggerAction triggerAction)
+        {
+            var block = _blocks[^1];
+
+            (block.IsElse ? block.ElseActions : block.Actions).Add(triggerAction);
+        }
+
+        /// <summary>
+        /// Makes the actions added next to be performed when the conditions of the current block are not passed.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// The block has no condition or no actions before the else-branch.
+        /// </exception>
+        protected void AddElse()
+        {
+            var block = _blocks[^1];
+
+            if (block.Conditions.Count == 0 || block.Actions.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "Else should follow a condition and at least one action guarded by it.");
+            }
+
+            block.IsElse = true;
+        }
+    
+        /// <summary>
+        /// Adds new condition to the actions groups. A condition added after an action
+        /// starts a new block and guards only the actions added after it.
+        /// </summary>
+        /// <param name="triggerAction"></param>
         protected void AddCondition(TriggerCondition triggerAction)
         {
-            _actionConditions.Add(triggerAction);
+            if (_blocks[^1].Actions.Count > 0)
+            {
+                _blocks.Add(new Block());
+            }
+
+            _blocks[^1].Conditions.Add(triggerAction);
+        }
+
+        /// <summary>
+        /// Creates an empty group of the same kind.
+        /// </summary>
+        protected abstract TriggerActionsGroup CreateEmpty();
+
+        /// <summary>
+        /// Splits the group into groups where each one has own conditions and actions.
+        /// </summary>
+        internal IReadOnlyList<TriggerActionsGroup> SplitByConditions()
+        {
+            if (_blocks.Count == 1)
+            {
+                return new[] { this };
+            }
+
+            return _blocks.Select(block =>
+            {
+                var group = CreateEmpty();
+
+                foreach (var condition in block.Conditions)
+                {
+                    group.AddCondition(condition);
+                }
+
+                foreach (var action in block.Actions)
+                {
+                    group.AddAction(action);
+                }
+
+                if (block.ElseActions.Count > 0)
+                {
+                    group.AddElse();
+
+                    foreach (var action in block.ElseActions)
+                    {
+                        group.AddAction(action);
+                    }
+                }
+
+                return group;
+            }).ToArray();
         }
     }
 
     /// <inheritdoc />
     /// <typeparam name="TTriggerEntity">Type of the triggered entity.</typeparam>
     /// <typeparam name="TTriggerEntityRefs">Type of table references available in the current trigger.</typeparam>
-    public sealed class TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> : TriggerActionsGroup
+    public class TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> : TriggerActionsGroup
         where TTriggerEntity : class
         where TTriggerEntityRefs : ITableRef<TTriggerEntity>
     {
         /// <summary>
-        /// Adds the new condition to the action.
-        /// The action will be fired only if all conditions passed.
+        /// Initializes a new empty group.
         /// </summary>
-        /// <param name="conditionalExpression">
-        /// Predicate, e.g (tableRefs) => tableRefs.Old.Value == 0
-        /// </param>
-        /// <returns></returns>
+        public TriggerActionsGroup()
+        {
+        }
+
+        /// <summary>
+        /// Initializes a group that works with the same conditions and actions as the passed one.
+        /// </summary>
+        /// <param name="source">The group to share the content with.</param>
+        protected TriggerActionsGroup(TriggerActionsGroup source)
+            : base(source)
+        {
+        }
+
+        /// <inheritdoc />
+        protected override TriggerActionsGroup CreateEmpty()
+        {
+            return new TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs>();
+        }
+
+        /// <summary>
+        /// Checks the condition and wraps it to the action.
+        /// </summary>
         /// <exception cref="InvalidOperationException">Expression is not supported</exception>
-        public TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> Condition(
+        protected static TriggerCondition CreateCondition(
             Expression<Func<TTriggerEntityRefs, bool>> conditionalExpression)
         {
             // Throw on expressions like "_ => true"
@@ -71,9 +193,28 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
                 throw new InvalidOperationException("Condition with constant expression makes no sense");
             }
 
-            AddCondition(new TriggerCondition(conditionalExpression));
+            return new TriggerCondition(conditionalExpression);
+        }
+
+        /// <summary>
+        /// Adds the new condition to the action.
+        /// The action will be fired only if all conditions passed. A condition called after an action
+        /// guards only the actions called after it, e.g. <c>Condition(a).Insert(x).Condition(b).Insert(y)</c>
+        /// inserts x when a is true and y when b is true.
+        /// </summary>
+        /// <param name="conditionalExpression">
+        /// Predicate, e.g (tableRefs) => tableRefs.Old.Value == 0
+        /// </param>
+        /// <returns>
+        /// The group where <c>Else</c> is available after the actions guarded by the condition.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">Expression is not supported</exception>
+        public ConditionalActionsGroup<TTriggerEntity, TTriggerEntityRefs> Condition(
+            Expression<Func<TTriggerEntityRefs, bool>> conditionalExpression)
+        {
+            AddCondition(CreateCondition(conditionalExpression));
         
-            return this;
+            return new ConditionalActionsGroup<TTriggerEntity, TTriggerEntityRefs>(this);
         }
 
         /// <summary>
@@ -190,6 +331,23 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
             return this;
         }
     
+        /// <summary>
+        /// Aborts the statement that fired the trigger with the passed error message.
+        /// </summary>
+        /// <param name="message">Error message returned to the client.</param>
+        /// <returns></returns>
+        public TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> Abort(string message)
+        {
+            if (message is null)
+            {
+                throw new ArgumentNullException(nameof(message));
+            }
+
+            AddAction(new TriggerAbortAction(message));
+
+            return this;
+        }
+
         /// <summary>
         /// Executes the raw sql query.
         /// </summary>
