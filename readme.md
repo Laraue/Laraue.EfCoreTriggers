@@ -70,6 +70,21 @@ modelBuilder.Entity<Transaction>()
             .Insert(tableRefs => new Audit { Kind = "small" }))); // Only when Value < 5
 ```
 
+`Else` starts the else-branch of the condition: the actions after it are performed when the condition is not passed (also when it is NULL).
+It is available only right after a condition and its actions, so `Insert(...).Else()` without a condition and a second `Else()` for the same condition do not compile:
+
+```cs
+modelBuilder.Entity<Transaction>()
+    .AfterInsert(trigger => trigger
+        .Action(action => action
+            .Condition(tableRefs => tableRefs.New.Value > 100)
+            .Insert(tableRefs => new Audit { Kind = "big" })
+            .Else()
+            .Insert(tableRefs => new Audit { Kind = "regular" })));
+```
+
+A condition placed after the else-branch starts a new block. SQLite has no ELSE in a trigger, so the else-branch becomes a separate trigger there.
+
 After delete Transaction entity, execute raw SQL. Pass deleted entity fields as arguments. 
 
 ```cs

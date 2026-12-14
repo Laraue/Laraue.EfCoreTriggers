@@ -23,9 +23,22 @@ namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
                 .Select(actionCondition => _factory.Visit(actionCondition, visitedMembers))
                 .ToArray();
 
-            return GetActionSql(actionsSql, conditionsSql);
+            var elseActionsSql = triggerActionsGroup.ElseActionExpressions
+                .Select(action => _factory.Visit(action, visitedMembers))
+                .ToArray();
+
+            return GetActionSql(actionsSql, conditionsSql, elseActionsSql);
         }
 
-        protected abstract SqlBuilder GetActionSql(SqlBuilder[] actionsSql, SqlBuilder[] conditionsSql);
+        /// <summary>
+        /// Returns SQL of the group.
+        /// </summary>
+        /// <param name="actionsSql">Actions performed when all conditions are passed.</param>
+        /// <param name="conditionsSql">Conditions of the group.</param>
+        /// <param name="elseActionsSql">Actions performed when the conditions are not passed.</param>
+        protected abstract SqlBuilder GetActionSql(
+            SqlBuilder[] actionsSql,
+            SqlBuilder[] conditionsSql,
+            SqlBuilder[] elseActionsSql);
     }
 }
