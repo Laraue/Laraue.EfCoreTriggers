@@ -44,6 +44,8 @@ public static class ServiceCollectionExtensions
             .AddScoped<IInsertExpressionVisitor, OracleInsertExpressionVisitor>()
             .AddScoped<ISqlGenerator, OracleSqlGenerator>()
             .AddTriggerActionVisitor<TriggerActionsGroup, OracleTriggerActionsGroupVisitor>()
+            .AddTriggerActionVisitor<TriggerAbortAction, OracleTriggerAbortActionVisitor>()
+            .AddTriggerActionVisitor<TriggerSetNewAction, OracleTriggerSetNewActionVisitor>()
             .AddMethodCallConverter<ConcatStringViaConcatFuncVisitor>()
             .AddMethodCallConverter<StringToUpperViaUpperFuncVisitor>()
             .AddMethodCallConverter<StringToLowerViaLowerFuncVisitor>()

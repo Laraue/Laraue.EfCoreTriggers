@@ -39,7 +39,11 @@ public static class ServiceCollectionExtensions
             .AddTriggerActionVisitor<TriggerUpsertAction, TriggerUpsertActionVisitor>()
             .AddScoped<IInsertExpressionVisitor, SqliteInsertExpressionVisitor>()
             .AddScoped<ISqlGenerator, SqlGenerator>()
-            .AddTriggerActionVisitor<TriggerActionsGroup, SqliteTriggerActionsGroupVisitor>()
+            .AddScoped<SqliteTriggerActionsGroupVisitor>()
+            .AddScoped<ITriggerActionVisitor<TriggerActionsGroup>>(
+                serviceProvider => serviceProvider.GetRequiredService<SqliteTriggerActionsGroupVisitor>())
+            .AddTriggerActionVisitor<TriggerAbortAction, SqliteTriggerAbortActionVisitor>()
+            .AddTriggerActionVisitor<TriggerSetNewAction, SqliteTriggerSetNewActionVisitor>()
             .AddMethodCallConverter<ConcatStringViaDoubleVerticalLineVisitor>()
             .AddMethodCallConverter<StringToUpperViaUpperFuncVisitor>()
             .AddMethodCallConverter<StringToLowerViaLowerFuncVisitor>()

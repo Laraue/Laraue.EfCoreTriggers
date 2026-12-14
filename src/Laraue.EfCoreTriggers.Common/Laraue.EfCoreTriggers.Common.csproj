@@ -5,7 +5,7 @@
     <Description>Common classes EfCoreTriggers packages.</Description>
     <PackageTags>Entity Framework Core;entity-framework-core;ef;efcore;triggers;sql</PackageTags>
     <Nullable>enable</Nullable>
-    <Version>8.5.1</Version>
+    <Version>8.6.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
