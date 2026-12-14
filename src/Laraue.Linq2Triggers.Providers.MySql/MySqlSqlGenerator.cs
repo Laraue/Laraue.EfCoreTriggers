@@ -20,4 +20,12 @@ public sealed class MySqlSqlGenerator : SqlGenerator
     {
         return '`';
     }
+
+    /// <summary>
+    /// A backslash is an escape character in MySQL string literals.
+    /// </summary>
+    protected override string EscapeString(string source)
+    {
+        return base.EscapeString(source.Replace("\\", "\\\\"));
+    }
 }

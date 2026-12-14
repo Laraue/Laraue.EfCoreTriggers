@@ -57,6 +57,33 @@ modelBuilder.Entity<Transaction>()
                 (tableRefs, oldUserBalance) => new UserBalance { Balance = oldUserBalance.Balance + tableRefs.Old.Value }))); // Update all matched values
 ```
 
+Conditions placed before the first action are combined by AND. A condition placed after an action guards only the actions that follow it:
+
+```cs
+modelBuilder.Entity<Transaction>()
+    .AfterInsert(trigger => trigger
+        .Action(action => action
+            .Condition(tableRefs => tableRefs.New.Value > 100)
+            .Insert(tableRefs => new Audit { Kind = "big" }) // Only when Value > 100
+            .Condition(tableRefs => tableRefs.New.Value < 5)
+            .Insert(tableRefs => new Audit { Kind = "small" }))); // Only when Value < 5
+```
+
+`Else` starts the else-branch of the condition: the actions after it are performed when the condition is not passed (also when it is NULL).
+It is available only right after a condition and its actions, so `Insert(...).Else()` without a condition and a second `Else()` for the same condition do not compile:
+
+```cs
+modelBuilder.Entity<Transaction>()
+    .AfterInsert(trigger => trigger
+        .Action(action => action
+            .Condition(tableRefs => tableRefs.New.Value > 100)
+            .Insert(tableRefs => new Audit { Kind = "big" })
+            .Else()
+            .Insert(tableRefs => new Audit { Kind = "regular" })));
+```
+
+A condition placed after the else-branch starts a new block. SQLite has no ELSE in a trigger, so the else-branch becomes a separate trigger there.
+
 After delete Transaction entity, execute raw SQL. Pass deleted entity fields as arguments. 
 
 ```cs
@@ -111,6 +138,34 @@ MySQL has no such clause either, so the body runs only when the value of any of 
 - Upsert
 - Delete
 - ExecuteRawSql
+- Abort
+- SetNew
+
+### Aborting the statement and changing the new row
+
+`Abort` raises an error with the passed message, the statement that fired the trigger is rolled back.
+It works in any trigger, together with `Condition` it validates the data:
+
+```csharp
+modelBuilder.Entity<Post>()
+    .AfterUpdate(trigger => trigger
+        .Action(action => action
+            .Condition(refs => refs.New.Version < refs.Old.Version)
+            .Abort("Version can't decrease")));
+```
+
+`SetNew` changes values of the row that is being inserted or updated, only the assigned members are changed.
+It is available in `BeforeInsert`, `BeforeUpdate` and `BeforeUpdateOf` triggers only: the action is not offered in other triggers (the callback of these methods is a `BeforeTrigger`, its group is a `BeforeActionsGroup`):
+
+```csharp
+modelBuilder.Entity<Post>()
+    .BeforeUpdate(trigger => trigger
+        .Action(action => action
+            .SetNew(refs => new Post { Version = refs.Old.Version + 1, UpdatedAt = DateTime.UtcNow })));
+```
+
+`SetNew` is not supported by SQL Server (it has no BEFORE triggers) and SQLite (`NEW` is read-only in its triggers), the SQL generation throws `NotSupportedException` there.
+MySQL allows an `Abort` message of up to 128 characters.
 
 ## Laraue.EfCoreTriggers.PostgreSql
 
