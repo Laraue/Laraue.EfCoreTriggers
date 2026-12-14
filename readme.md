@@ -123,6 +123,34 @@ MySQL has no such clause either, so the body runs only when the value of any of 
 - Upsert
 - Delete
 - ExecuteRawSql
+- Abort
+- SetNew
+
+### Aborting the statement and changing the new row
+
+`Abort` raises an error with the passed message, the statement that fired the trigger is rolled back.
+It works in any trigger, together with `Condition` it validates the data:
+
+```csharp
+modelBuilder.Entity<Post>()
+    .AfterUpdate(trigger => trigger
+        .Action(action => action
+            .Condition(refs => refs.New.Version < refs.Old.Version)
+            .Abort("Version can't decrease")));
+```
+
+`SetNew` changes values of the row that is being inserted or updated, only the assigned members are changed.
+It is available in `BeforeInsert`, `BeforeUpdate` and `BeforeUpdateOf` triggers only: the action is not offered in other triggers (the callback of these methods is a `BeforeTrigger`, its group is a `BeforeActionsGroup`):
+
+```csharp
+modelBuilder.Entity<Post>()
+    .BeforeUpdate(trigger => trigger
+        .Action(action => action
+            .SetNew(refs => new Post { Version = refs.Old.Version + 1, UpdatedAt = DateTime.UtcNow })));
+```
+
+`SetNew` is not supported by SQL Server (it has no BEFORE triggers) and SQLite (`NEW` is read-only in its triggers), the SQL generation throws `NotSupportedException` there.
+MySQL allows an `Abort` message of up to 128 characters.
 
 ## Laraue.EfCoreTriggers.PostgreSql
 
