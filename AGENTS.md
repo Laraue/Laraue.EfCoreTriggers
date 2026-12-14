@@ -41,6 +41,36 @@ here identical to `master`, a different build with the same version would be ski
 - Oracle: the generated `INSERT ... SELECT :NEW."Col";` has no `FROM DUAL`; it works on the Oracle 23ai
   used in tests and CI, older Oracle versions may reject it.
 
+## Actions, groups and typed classes
+
+- A new action: an action class in `Core/TriggerBuilders/Actions`, a fluent method on `TriggerActionsGroup<,>`,
+  an abstract visitor in `Core/Visitors/TriggerVisitors` (only the dialect-specific part is abstract, e.g.
+  `GetAbortSql`, `GetAssignmentSql`), a case in `TriggerActionVisitorFactory` and a registration in every
+  provider's `ServiceCollectionExtensions`. A provider that can't do the action throws `NotSupportedException`
+  from its visitor (`SetNew` on SQL Server and SQLite).
+- Visitors build `SqlBuilder`, not strings: pass builders on and `Append` them, don't call `ToString()` in
+  the middle. String literals go through `ISqlGenerator.GetSql`, which escapes quotes (MySQL also backslashes);
+  don't hand-roll quoting.
+- A group is a list of blocks. A `Condition` after an action starts a new block; `SplitByConditions` turns each
+  block into its own group, so `ITrigger.Actions` has one group per block. A block may have else-actions
+  (`ElseActionExpressions`); PostgreSQL, MySQL, Oracle and SQL Server render `IF ... ELSE ...`, SQLite has no
+  ELSE and renders the else-branch as its own trigger with `WHEN NOT COALESCE(condition, 0)`
+  (`SqliteTriggerActionsGroupVisitor.VisitElseBranch`).
+- What the user can call depends on the type, so an action not valid in some trigger is not offered there
+  instead of failing at runtime. Triggers are `BeforeTrigger` / `AfterTrigger` / `InsteadOfTrigger` (all derive
+  from `Trigger<,>`, so a callback written for `Trigger<,>` still compiles through contravariance). Groups:
+  `TriggerActionsGroup` -> `Condition` -> `ConditionalActionsGroup` (has `Else`) -> `Else` ->
+  `ElseActionsGroup` (no `Else`), and the same chain for before-triggers (`BeforeActionsGroup`,
+  `BeforeConditionalActionsGroup`, `BeforeElseActionsGroup`), which have `SetNew`. The derived groups are views
+  over the same blocks (the protected constructor that takes the source group), not copies.
+- A new fluent method has to be added to all six group classes as a `new` wrapper returning its own type,
+  otherwise a chain loses its type and the next call (`Else`, `SetNew`) disappears. Put an action that only
+  some triggers may use on the specific class, not on `TriggerActionsGroup<,>`.
+- To check that something is not offered, write a throwaway file with the call and build it (`CS1061`), then
+  delete it; don't commit compile-failure files.
+- Changing the signature or return type of a public type is a binary break: recompile is needed, and the
+  `Laraue.Linq2Triggers.*` packages need a new major version. Say so in the PR description.
+
 ## Tests
 
 The rule: describe a situation once (the way a user writes the trigger) and check it on every provider,
@@ -92,7 +122,10 @@ variables, e.g. when the default ports are taken:
 ConnectionStrings__Postgres="User ID=postgres;Password=postgres;Host=localhost;Port=55432;Database=efcoretriggers;" dotnet test tests/Laraue.EfCoreTriggers.PostgreSqlTests
 ```
 
-Keys: `Postgres`, `SqlServer`, `MySql`, `Sqlite`, `Oracle`. On Apple Silicon the SQL Server image runs with
+Keys: `Postgres`, `SqlServer`, `MySql`, `Sqlite`, `Oracle`. The MySQL, SQL Server and Oracle credentials are in
+each project's `appsettings.json`; start the containers with exactly those (`MYSQL_ROOT_PASSWORD`, `MSSQL_SA_PASSWORD`,
+`APP_USER`/`APP_USER_PASSWORD`) and remove them afterwards. Name throwaway containers so they can't be mixed with
+the developer's own. On Apple Silicon the SQL Server image runs with
 `--platform linux/amd64`; Oracle works with `gvenzl/oracle-free:slim-faststart`.
 
 Known failures, not caused by your change:
@@ -101,6 +134,19 @@ Known failures, not caused by your change:
   not available on macOS).
 
 CI (`.github/workflows/publish-nuget.yml`) runs unit and integration tests on every push, Oracle included.
+
+## Backports and releases
+
+- Changes are made on `master` (EF Core 11) first, then backported to `release/efcore-N`. Fetch first and base a
+  backport on `origin/release/efcore-N`: a local `release/efcore-N` can be behind origin, and a check against it
+  silently lacks features that are already there.
+- Backport by cherry-picking the squash commits from `master` in order, one PR per line, titled
+  `[EF Core N] Backport <what>, release <version>`. Resolve conflicts on the branch, then run every provider's
+  tests there. Oracle can't be run on `master` (its test project does not build on net11), so check it on `release/efcore-10`, where its test
+  project builds.
+- Versions: the `Laraue.EfCoreTriggers.*` packages of a line get a new minor; `Laraue.Linq2Triggers.*` are shared,
+  published from `master`, and must have the same version on every line (a breaking change: major). Bump before
+  publishing, a published version can't be replaced. `dotnet pack -o <dir>` is a dry run for the packages.
 
 ## Docs
 
