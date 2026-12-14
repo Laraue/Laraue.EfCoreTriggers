@@ -141,7 +141,7 @@ modelBuilder.Entity<Post>()
 ```
 
 `SetNew` changes values of the row that is being inserted or updated, only the assigned members are changed.
-It is available in insert and update triggers (delete triggers have no new row) and must be used in a `Before...` trigger, otherwise an exception is thrown while the trigger is configured:
+It is available in `BeforeInsert`, `BeforeUpdate` and `BeforeUpdateOf` triggers only: the action is not offered in other triggers (the callback of these methods is a `BeforeTrigger`, its group is a `BeforeActionsGroup`):
 
 ```csharp
 modelBuilder.Entity<Post>()

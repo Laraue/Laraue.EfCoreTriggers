@@ -92,17 +92,42 @@ namespace Laraue.EfCoreTriggers.Tests.Tests.Unit
             Assert.Equal(ExpectedSetNewOnUpdateSql, Generate());
         }
 
+        /// <summary>
+        /// A callback written for the base trigger type is accepted by the triggers of any time.
+        /// </summary>
         [Fact]
-        public void SetNew_ShouldThrow_WhenTriggerIsAfter()
+        public void SharedCallback_ShouldBeAccepted_ByBeforeAndAfterTriggers()
         {
-            var trigger = new Trigger<SourceEntity, NewTableRef<SourceEntity>>(TriggerEvent.Insert, TriggerTime.After);
+            Action<Trigger<SourceEntity, NewTableRef<SourceEntity>>> shared = trigger => trigger
+                .Action(action => action
+                    .Insert(tableRefs => new DestinationEntity { IntValue = tableRefs.New.IntValue }));
 
-            var exception = Assert.Throws<InvalidOperationException>(() => trigger
-                .Action(action => action.SetNew(tableRefs => new SourceEntity { IntValue = 1 })));
+            var before = GetTrigger(entity => entity.BeforeInsert(shared));
+            var after = GetTrigger(entity => entity.AfterInsert(shared));
 
-            Assert.Equal(
-                "SetNew is available in BEFORE triggers only, but the trigger is After Insert.",
-                exception.Message);
+            Assert.IsType<BeforeTrigger<SourceEntity, NewTableRef<SourceEntity>>>(before);
+            Assert.Equal(TriggerTime.Before, before.TriggerTime);
+            Assert.IsType<AfterTrigger<SourceEntity, NewTableRef<SourceEntity>>>(after);
+            Assert.Equal(TriggerTime.After, after.TriggerTime);
+        }
+
+        /// <summary>
+        /// SetNew stays available after the methods that return the trigger or the group.
+        /// </summary>
+        [Fact]
+        public void BeforeTrigger_ShouldKeepSetNewAvailable_AfterSetTriggerNameAndCondition()
+        {
+            var trigger = GetTrigger(entity => entity
+                .BeforeUpdate(trigger => trigger
+                    .SetTriggerName("Custom")
+                    .Action(action => action
+                        .Condition(tableRefs => tableRefs.New.IntValue > 0)
+                        .Insert(tableRefs => new DestinationEntity { IntValue = 1 })
+                        .Abort("never")
+                        .SetNew(tableRefs => new SourceEntity { IntValue = 2 }))));
+
+            Assert.Equal("LC_TRIGGER_Custom", trigger.Name);
+            Assert.IsType<BeforeTrigger<SourceEntity, OldAndNewTableRefs<SourceEntity>>>(trigger);
         }
 
         [Fact]
@@ -129,6 +154,19 @@ namespace Laraue.EfCoreTriggers.Tests.Tests.Unit
 
         private string GenerateSql(Action<EntityTypeBuilder<SourceEntity>> setupTrigger)
         {
+            var (dbContext, trigger) = BuildTrigger(setupTrigger);
+
+            return dbContext.GetService<ITriggerVisitor>().GenerateCreateTriggerSql(trigger);
+        }
+
+        private ITrigger GetTrigger(Action<EntityTypeBuilder<SourceEntity>> setupTrigger)
+        {
+            return BuildTrigger(setupTrigger).Trigger;
+        }
+
+        private (DynamicDbContext DbContext, ITrigger Trigger) BuildTrigger(
+            Action<EntityTypeBuilder<SourceEntity>> setupTrigger)
+        {
             // Not disposed: disposing DynamicDbContext deletes the database.
             var dbContext = new DynamicDbContext(
                 _contextOptionsFactory.CreateDbContextOptions(),
@@ -141,7 +179,7 @@ namespace Laraue.EfCoreTriggers.Tests.Tests.Unit
                 .Select(x => x.Value)
                 .OfType<ITrigger>());
 
-            return dbContext.GetService<ITriggerVisitor>().GenerateCreateTriggerSql(trigger);
+            return (dbContext, trigger);
         }
     }
 }

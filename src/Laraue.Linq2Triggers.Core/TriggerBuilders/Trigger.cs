@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.Abstractions;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.Actions;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.TableRefs;
@@ -8,7 +7,7 @@ using Laraue.Linq2Triggers.Core.TriggerBuilders.TableRefs;
 namespace Laraue.Linq2Triggers.Core.TriggerBuilders
 {
     /// <inheritdoc />
-    public sealed class Trigger<TTriggerEntity, TTriggerEntityRefs> : ITrigger
+    public class Trigger<TTriggerEntity, TTriggerEntityRefs> : ITrigger
         where TTriggerEntity : class
         where TTriggerEntityRefs : ITableRef<TTriggerEntity>
     {
@@ -64,19 +63,22 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
 
             triggerAction(action);
 
-            // The time is not a part of the type, so unlike the event it can't be checked by the compiler.
-            if (action.ActionExpressions.OfType<TriggerSetNewAction>().Any() && TriggerTime != TriggerTime.Before)
-            {
-                throw new InvalidOperationException(
-                    $"SetNew is available in BEFORE triggers only, but the trigger is {TriggerTime} {TriggerEvent}.");
-            }
-        
-            foreach (var group in action.SplitByConditions())
-            {
-                Actions.Add(group);
-            }
+            AddActionsGroup(action);
 
             return this;
+        }
+
+        /// <summary>
+        /// Adds the configured group to the trigger. A group with several conditions is split
+        /// into the groups where each condition guards only the actions after it.
+        /// </summary>
+        /// <param name="group"></param>
+        protected void AddActionsGroup(TriggerActionsGroup group)
+        {
+            foreach (var splitGroup in group.SplitByConditions())
+            {
+                Actions.Add(splitGroup);
+            }
         }
 
         private string GetFullTriggerName(string triggerName)

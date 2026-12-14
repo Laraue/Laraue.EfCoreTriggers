@@ -39,7 +39,7 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
         /// Adds new action to the actions groups.
         /// </summary>
         /// <param name="triggerAction"></param>
-        protected internal void AddAction(ITriggerAction triggerAction)
+        protected void AddAction(ITriggerAction triggerAction)
         {
             _blocks[^1].Actions.Add(triggerAction);
         }
@@ -96,7 +96,7 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
     /// <inheritdoc />
     /// <typeparam name="TTriggerEntity">Type of the triggered entity.</typeparam>
     /// <typeparam name="TTriggerEntityRefs">Type of table references available in the current trigger.</typeparam>
-    public sealed class TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> : TriggerActionsGroup
+    public class TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> : TriggerActionsGroup
         where TTriggerEntity : class
         where TTriggerEntityRefs : ITableRef<TTriggerEntity>
     {
