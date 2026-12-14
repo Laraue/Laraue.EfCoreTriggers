@@ -1,9 +1,14 @@
 ﻿using System;
+using System.Linq;
 using Laraue.EfCoreTriggers.Common.Extensions;
+using Laraue.EfCoreTriggers.Common.Migrations;
 using Laraue.EfCoreTriggers.Common.SqlGeneration;
+using Laraue.EfCoreTriggers.SqlLite.Migrations;
 using Laraue.Linq2Triggers.Providers.Sqlite.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Laraue.EfCoreTriggers.SqlLite.Extensions
 {
@@ -47,6 +52,49 @@ namespace Laraue.EfCoreTriggers.SqlLite.Extensions
             services
                 .AddEfCoreTriggerAdapters()
                 .AddBaseSqliteServices();
+
+            services.Replace(ServiceDescriptor.Scoped<ITableRebuildDetector, SqliteTableRebuildDetector>());
+
+            services.DecorateMigrationsSqlGeneratorForTriggers();
+        }
+
+        /// <summary>
+        /// Wraps whichever <see cref="IMigrationsSqlGenerator"/> is currently registered with
+        /// <see cref="TriggerSqlMigrationsSqlGenerator"/>, instead of replacing it outright.
+        /// A generator the consumer installs later with <c>ReplaceService</c> wins and is used unmodified.
+        /// </summary>
+        private static IServiceCollection DecorateMigrationsSqlGeneratorForTriggers(this IServiceCollection services)
+        {
+            var descriptor = services.LastOrDefault(x => x.ServiceType == typeof(IMigrationsSqlGenerator));
+
+            if (descriptor is null)
+            {
+                return services;
+            }
+
+            services.Remove(descriptor);
+
+            services.Add(new ServiceDescriptor(
+                typeof(IMigrationsSqlGenerator),
+                provider => new TriggerSqlMigrationsSqlGenerator(CreateInnerMigrationsSqlGenerator(descriptor, provider)),
+                descriptor.Lifetime));
+
+            return services;
+        }
+
+        private static IMigrationsSqlGenerator CreateInnerMigrationsSqlGenerator(ServiceDescriptor descriptor, IServiceProvider provider)
+        {
+            if (descriptor.ImplementationInstance is IMigrationsSqlGenerator instance)
+            {
+                return instance;
+            }
+
+            if (descriptor.ImplementationFactory is not null)
+            {
+                return (IMigrationsSqlGenerator)descriptor.ImplementationFactory(provider);
+            }
+
+            return (IMigrationsSqlGenerator)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!);
         }
     }
 }

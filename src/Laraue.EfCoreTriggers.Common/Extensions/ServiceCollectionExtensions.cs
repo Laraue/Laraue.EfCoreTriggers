@@ -17,6 +17,7 @@ public static class ServiceCollectionExtensions
         return serviceCollection
             .AddMethodCallConverter<EfMethodCallVisitor>()
             .AddScoped<IDbSchemaRetriever, EfCoreDbSchemaRetriever>()
+            .AddScoped<ITableRebuildDetector, NoTableRebuildDetector>()
             .AddScoped<ITriggerModelDiffer, TriggerModelDiffer>();
     }
 }

@@ -168,6 +168,10 @@ modelBuilder.Entity<Post>()
 `SetNew` is not supported by SQL Server (it has no BEFORE triggers) and SQLite (`NEW` is read-only in its triggers), the SQL generation throws `NotSupportedException` there.
 MySQL allows an `Abort` message of up to 128 characters.
 
+### SQLite table rebuilds
+
+SQLite can't alter many things in place (changing a column, dropping a column, adding or dropping a foreign key, a primary key or a constraint), so EF Core copies the rows to a new table, drops the old one and renames the new one. Dropping a table drops its triggers. The SQLite provider creates the triggers of such a table again at the end of the same migration, so they survive the rebuild. They are created with `CREATE TRIGGER IF NOT EXISTS`, which makes it safe for a table that was not actually rebuilt.
+
 ## Laraue.EfCoreTriggers.PostgreSql
 
 [![latest version](https://img.shields.io/nuget/v/Laraue.EfCoreTriggers.PostgreSql)](https://www.nuget.org/packages/Laraue.EfCoreTriggers.PostgreSql)
