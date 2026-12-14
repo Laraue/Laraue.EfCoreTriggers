@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.Abstractions;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.Actions;
 using Laraue.Linq2Triggers.Core.TriggerBuilders.TableRefs;
@@ -62,6 +63,13 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
             var action = new TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs>();
 
             triggerAction(action);
+
+            if (action.ActionExpressions.OfType<TriggerSetNewAction>().Any() &&
+                (TriggerTime != TriggerTime.Before || TriggerEvent == TriggerEvent.Delete))
+            {
+                throw new InvalidOperationException(
+                    $"SetNew is available in BEFORE INSERT and BEFORE UPDATE triggers only, but the trigger is {TriggerTime} {TriggerEvent}.");
+            }
         
             foreach (var group in action.SplitByConditions())
             {

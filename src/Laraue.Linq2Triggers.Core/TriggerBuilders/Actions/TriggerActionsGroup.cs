@@ -246,6 +246,48 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
         }
     
         /// <summary>
+        /// Aborts the statement that fired the trigger with the passed error message.
+        /// </summary>
+        /// <param name="message">Error message returned to the client.</param>
+        /// <returns></returns>
+        public TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> Abort(string message)
+        {
+            if (message is null)
+            {
+                throw new ArgumentNullException(nameof(message));
+            }
+
+            AddAction(new TriggerAbortAction(message));
+
+            return this;
+        }
+
+        /// <summary>
+        /// Changes values of the row that is being inserted or updated.
+        /// Available in BEFORE INSERT and BEFORE UPDATE triggers only.
+        /// </summary>
+        /// <param name="setExpression">
+        /// Expression with the new values, only the assigned members are changed,
+        /// e.g (tableRefs) => new Entity { Version = tableRefs.Old.Version + 1 }
+        /// </param>
+        /// <returns></returns>
+        /// <exception cref="ArgumentException">Expression is not an object initializer.</exception>
+        public TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> SetNew(
+            Expression<Func<TTriggerEntityRefs, TTriggerEntity>> setExpression)
+        {
+            if (setExpression.Body is not MemberInitExpression)
+            {
+                throw new ArgumentException(
+                    "Expression should be an object initializer, e.g. refs => new Entity { Value = 1 }.",
+                    nameof(setExpression));
+            }
+
+            AddAction(new TriggerSetNewAction(setExpression));
+
+            return this;
+        }
+
+        /// <summary>
         /// Executes the raw sql query.
         /// </summary>
         /// <param name="sql">
