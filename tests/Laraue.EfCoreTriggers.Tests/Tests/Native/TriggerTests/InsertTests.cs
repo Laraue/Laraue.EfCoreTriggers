@@ -145,6 +145,31 @@ namespace Laraue.EfCoreTriggers.Tests.Tests.Native.TriggerTests
         }
         
         [Fact]
+        public void InsertTrigger_ShouldGuardEachActionWithOwnCondition()
+        {
+            Action<EntityTypeBuilder<SourceEntity>> builder = x =>
+                x.AfterInsert(trigger => trigger
+                    .Action(action => action
+                        .Condition(tableRefs => tableRefs.New.IntValue > 10)
+                        .Insert(tableRefs => new DestinationEntity { StringField = "big" })
+                        .Condition(tableRefs => tableRefs.New.IntValue < 5)
+                        .Insert(tableRefs => new DestinationEntity { StringField = "small" })));
+
+            using var dbContext = CreateDbContext(builder);
+
+            dbContext.Save(new SourceEntity { IntValue = 7 });
+            Assert.Empty(dbContext.DestinationEntities);
+
+            dbContext.Save(new SourceEntity { IntValue = 12 });
+            Assert.Equal(new[] { "big" }, dbContext.DestinationEntities.Select(y => y.StringField));
+
+            dbContext.Save(new SourceEntity { IntValue = 3 });
+            Assert.Equal(
+                new[] { "big", "small" },
+                dbContext.DestinationEntities.OrderBy(y => y.Id).Select(y => y.StringField));
+        }
+
+        [Fact]
         public void InsertTrigger_ShouldExecuteActionSequence()
         {
             Action<EntityTypeBuilder<SourceEntity>> builder = x =>
