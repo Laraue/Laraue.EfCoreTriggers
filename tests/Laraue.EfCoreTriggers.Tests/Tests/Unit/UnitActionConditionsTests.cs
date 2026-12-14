@@ -89,7 +89,8 @@ namespace Laraue.EfCoreTriggers.Tests.Tests.Unit
                 _contextOptionsFactory.CreateDbContextOptions(),
                 modelBuilder => setupTrigger(modelBuilder.Entity<SourceEntity>()));
 
-            var entityType = dbContext.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(SourceEntity))!;
+            // EF Core 5 has no IDesignTimeModel, the model keeps the trigger annotations.
+            var entityType = dbContext.Model.FindEntityType(typeof(SourceEntity).FullName!)!;
 
             var trigger = Assert.Single(entityType.GetAnnotations()
                 .Where(x => x.Name.StartsWith(Constants.AnnotationKey))
