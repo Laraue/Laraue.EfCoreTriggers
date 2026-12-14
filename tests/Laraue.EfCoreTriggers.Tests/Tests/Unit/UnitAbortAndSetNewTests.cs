@@ -101,20 +101,7 @@ namespace Laraue.EfCoreTriggers.Tests.Tests.Unit
                 .Action(action => action.SetNew(tableRefs => new SourceEntity { IntValue = 1 })));
 
             Assert.Equal(
-                "SetNew is available in BEFORE INSERT and BEFORE UPDATE triggers only, but the trigger is After Insert.",
-                exception.Message);
-        }
-
-        [Fact]
-        public void SetNew_ShouldThrow_WhenTriggerIsBeforeDelete()
-        {
-            var trigger = new Trigger<SourceEntity, OldTableRef<SourceEntity>>(TriggerEvent.Delete, TriggerTime.Before);
-
-            var exception = Assert.Throws<InvalidOperationException>(() => trigger
-                .Action(action => action.SetNew(tableRefs => new SourceEntity { IntValue = 1 })));
-
-            Assert.Equal(
-                "SetNew is available in BEFORE INSERT and BEFORE UPDATE triggers only, but the trigger is Before Delete.",
+                "SetNew is available in BEFORE triggers only, but the trigger is After Insert.",
                 exception.Message);
         }
 

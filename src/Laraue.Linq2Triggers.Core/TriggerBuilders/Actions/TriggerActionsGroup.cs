@@ -39,7 +39,7 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
         /// Adds new action to the actions groups.
         /// </summary>
         /// <param name="triggerAction"></param>
-        protected void AddAction(ITriggerAction triggerAction)
+        protected internal void AddAction(ITriggerAction triggerAction)
         {
             _blocks[^1].Actions.Add(triggerAction);
         }
@@ -258,23 +258,6 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
             }
 
             AddAction(new TriggerAbortAction(message));
-
-            return this;
-        }
-
-        /// <summary>
-        /// Changes values of the row that is being inserted or updated.
-        /// Available in BEFORE INSERT and BEFORE UPDATE triggers only.
-        /// </summary>
-        /// <param name="setExpression">
-        /// Expression with the new values, only the assigned members are changed,
-        /// e.g (tableRefs) => new Entity { Version = tableRefs.Old.Version + 1 }
-        /// </param>
-        /// <returns></returns>
-        public TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs> SetNew(
-            Expression<Func<TTriggerEntityRefs, TTriggerEntity>> setExpression)
-        {
-            AddAction(new TriggerSetNewAction(setExpression));
 
             return this;
         }

@@ -64,11 +64,11 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders
 
             triggerAction(action);
 
-            if (action.ActionExpressions.OfType<TriggerSetNewAction>().Any() &&
-                (TriggerTime != TriggerTime.Before || TriggerEvent == TriggerEvent.Delete))
+            // The time is not a part of the type, so unlike the event it can't be checked by the compiler.
+            if (action.ActionExpressions.OfType<TriggerSetNewAction>().Any() && TriggerTime != TriggerTime.Before)
             {
                 throw new InvalidOperationException(
-                    $"SetNew is available in BEFORE INSERT and BEFORE UPDATE triggers only, but the trigger is {TriggerTime} {TriggerEvent}.");
+                    $"SetNew is available in BEFORE triggers only, but the trigger is {TriggerTime} {TriggerEvent}.");
             }
         
             foreach (var group in action.SplitByConditions())
