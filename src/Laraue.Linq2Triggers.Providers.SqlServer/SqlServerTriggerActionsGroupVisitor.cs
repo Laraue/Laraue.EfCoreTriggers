@@ -23,6 +23,16 @@ public sealed class SqlServerTriggerActionsGroupVisitor : BaseTriggerActionsGrou
                 .AppendNewLine();
         }
         
+        // IF guards only the next statement, several actions need a block.
+        if (conditionsSql.Length > 0 && actionsSql.Length > 1)
+        {
+            sql.Append("BEGIN")
+                .WithIdent(x => x.AppendViaNewLine(actionsSql))
+                .AppendNewLine("END");
+
+            return sql;
+        }
+
         return sql.AppendViaNewLine(actionsSql);
     }
 }
