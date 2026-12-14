@@ -16,8 +16,8 @@ public sealed class PostgreSqlTriggerSetNewActionVisitor : TriggerSetNewActionVi
     }
 
     /// <inheritdoc />
-    protected override string GetAssignmentSql(string targetSql, string valueSql)
+    protected override SqlBuilder GetAssignmentSql(string targetSql, SqlBuilder valueSql)
     {
-        return $"{targetSql} := {valueSql};";
+        return new SqlBuilder().Append($"{targetSql} := ").Append(valueSql).Append(';');
     }
 }

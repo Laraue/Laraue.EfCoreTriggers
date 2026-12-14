@@ -40,9 +40,9 @@ namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
 
             var assignmentsSql = _memberInfoVisitorFactory
                 .Visit(triggerAction.SetExpression, visitedMembers)
-                .Select(assignment => new SqlBuilder().Append(GetAssignmentSql(
+                .Select(assignment => GetAssignmentSql(
                     _sqlGenerator.GetColumnSql(entityType, assignment.Key.Name, ArgumentType.New),
-                    assignment.Value.ToString())))
+                    assignment.Value))
                 .ToArray();
 
             return new SqlBuilder().AppendViaNewLine(assignmentsSql);
@@ -53,6 +53,6 @@ namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
         /// </summary>
         /// <param name="targetSql">The column, e.g. NEW."Version"</param>
         /// <param name="valueSql">The new value.</param>
-        protected abstract string GetAssignmentSql(string targetSql, string valueSql);
+        protected abstract SqlBuilder GetAssignmentSql(string targetSql, SqlBuilder valueSql);
     }
 }

@@ -16,8 +16,8 @@ public sealed class MySqlTriggerSetNewActionVisitor : TriggerSetNewActionVisitor
     }
 
     /// <inheritdoc />
-    protected override string GetAssignmentSql(string targetSql, string valueSql)
+    protected override SqlBuilder GetAssignmentSql(string targetSql, SqlBuilder valueSql)
     {
-        return $"SET {targetSql} = {valueSql};";
+        return new SqlBuilder().Append($"SET {targetSql} = ").Append(valueSql).Append(';');
     }
 }
