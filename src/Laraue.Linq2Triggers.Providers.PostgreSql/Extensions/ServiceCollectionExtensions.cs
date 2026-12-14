@@ -40,6 +40,8 @@ public static class ServiceCollectionExtensions
             .AddScoped<IInsertExpressionVisitor, InsertExpressionVisitor>()
             .AddScoped<ISqlGenerator, SqlGenerator>()
             .AddTriggerActionVisitor<TriggerActionsGroup, PostgreSqlTriggerActionsGroupVisitor>()
+            .AddTriggerActionVisitor<TriggerAbortAction, PostgreSqlTriggerAbortActionVisitor>()
+            .AddTriggerActionVisitor<TriggerSetNewAction, PostgreSqlTriggerSetNewActionVisitor>()
             .AddMethodCallConverter<ConcatStringViaConcatFuncVisitor>()
             .AddMethodCallConverter<StringToUpperViaUpperFuncVisitor>()
             .AddMethodCallConverter<StringToLowerViaLowerFuncVisitor>()
