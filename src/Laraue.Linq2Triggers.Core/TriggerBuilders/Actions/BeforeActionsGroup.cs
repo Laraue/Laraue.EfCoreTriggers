@@ -10,11 +10,23 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
     /// </summary>
     /// <typeparam name="TTriggerEntity">Type of the triggered entity.</typeparam>
     /// <typeparam name="TTriggerEntityRefs">Type of table references available in the current trigger.</typeparam>
-    public sealed class BeforeActionsGroup<TTriggerEntity, TTriggerEntityRefs>
+    public class BeforeActionsGroup<TTriggerEntity, TTriggerEntityRefs>
         : TriggerActionsGroup<TTriggerEntity, TTriggerEntityRefs>
         where TTriggerEntity : class
         where TTriggerEntityRefs : INewTableRef<TTriggerEntity>
     {
+        /// <summary>
+        /// Initializes a new empty group.
+        /// </summary>
+        public BeforeActionsGroup()
+        {
+        }
+
+        internal BeforeActionsGroup(TriggerActionsGroup source)
+            : base(source)
+        {
+        }
+
         /// <inheritdoc />
         protected override TriggerActionsGroup CreateEmpty()
         {
@@ -38,12 +50,12 @@ namespace Laraue.Linq2Triggers.Core.TriggerBuilders.Actions
         }
 
         /// <inheritdoc />
-        public new BeforeActionsGroup<TTriggerEntity, TTriggerEntityRefs> Condition(
+        public new BeforeConditionalActionsGroup<TTriggerEntity, TTriggerEntityRefs> Condition(
             Expression<Func<TTriggerEntityRefs, bool>> conditionalExpression)
         {
-            base.Condition(conditionalExpression);
+            AddCondition(CreateCondition(conditionalExpression));
 
-            return this;
+            return new BeforeConditionalActionsGroup<TTriggerEntity, TTriggerEntityRefs>(this);
         }
 
         /// <inheritdoc />
