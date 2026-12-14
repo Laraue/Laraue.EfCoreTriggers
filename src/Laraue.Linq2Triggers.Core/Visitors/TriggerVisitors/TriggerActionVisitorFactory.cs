@@ -22,6 +22,8 @@ namespace Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors
             {
                 TriggerRawAction rawAction => Visit(rawAction, visitedMembers),
                 TriggerCondition condition => Visit(condition, visitedMembers),
+                TriggerAbortAction abortAction => Visit(abortAction, visitedMembers),
+                TriggerSetNewAction setNewAction => Visit(setNewAction, visitedMembers),
                 TriggerUpdateAction updateAction => Visit(updateAction, visitedMembers),
                 TriggerUpsertAction upsertAction => Visit(upsertAction, visitedMembers),
                 TriggerDeleteAction deleteAction => Visit(deleteAction, visitedMembers),
