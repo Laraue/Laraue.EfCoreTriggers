@@ -1,8 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Laraue.Linq2Triggers.Core;
 using Laraue.Linq2Triggers.Core.Visitors.TriggerVisitors;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
@@ -15,14 +16,26 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
     public class TriggerModelDiffer : ITriggerModelDiffer
     {
         private readonly ITriggerVisitor _triggerVisitor;
+        private readonly ITableRebuildDetector _tableRebuildDetector;
+
+        /// <summary>
+        /// Initializes a new instance of <see cref="TriggerModelDiffer"/> for a provider which never rebuilds tables.
+        /// </summary>
+        /// <param name="triggerVisitor"></param>
+        public TriggerModelDiffer(ITriggerVisitor triggerVisitor)
+            : this(triggerVisitor, new NoTableRebuildDetector())
+        {
+        }
 
         /// <summary>
         /// Initializes a new instance of <see cref="TriggerModelDiffer"/>.
         /// </summary>
         /// <param name="triggerVisitor"></param>
-        public TriggerModelDiffer(ITriggerVisitor triggerVisitor) 
+        /// <param name="tableRebuildDetector"></param>
+        public TriggerModelDiffer(ITriggerVisitor triggerVisitor, ITableRebuildDetector tableRebuildDetector)
         {
             _triggerVisitor = triggerVisitor;
+            _tableRebuildDetector = tableRebuildDetector;
         }
         
         /// <inheritdoc />
@@ -126,7 +139,36 @@ namespace Laraue.EfCoreTriggers.Common.Migrations
                 }
             }
 
-            return MergeOperations(operations, createTriggerOperations, deleteTriggerOperations);
+            // A rebuilt table loses its triggers, so create them again.
+            // The operations are enumerated several times, so materialize them once.
+            var operationsList = operations.ToArray();
+            var rebuiltTables = _tableRebuildDetector.GetRebuiltTables(operationsList);
+
+            foreach (var entityTypeName in commonEntityTypeNames)
+            {
+                var newEntityType = targetModel!.FindEntityType(entityTypeName)!;
+
+                if (!rebuiltTables.Contains(new RebuiltTable(newEntityType.GetTableName() ?? string.Empty, newEntityType.GetSchema())))
+                {
+                    continue;
+                }
+
+                foreach (var annotation in newEntityType.GetTriggerAnnotations())
+                {
+                    if (annotation.Value is not string createSql
+                        || createTriggerOperations.Any(x => x.Sql == createSql))
+                    {
+                        continue;
+                    }
+
+                    createTriggerOperations.Add(new SqlOperation
+                    {
+                        Sql = _tableRebuildDetector.GetRecreateTriggerSql(createSql),
+                    });
+                }
+            }
+
+            return MergeOperations(operationsList, createTriggerOperations, deleteTriggerOperations);
         }
 
         private IReadOnlyList<MigrationOperation> MergeOperations(
